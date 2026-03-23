@@ -1,0 +1,149 @@
+﻿using System.Net;
+using System.Text.Json;
+
+namespace McpMod.McpRewardInjector;
+
+/// <summary>
+/// 奖励API路由注册类
+/// 负责管理所有与奖励相关的HTTP API端点
+/// </summary>
+public static class RewardRoutes
+{
+    /// <summary>
+    /// 初始化所有奖励相关的API路由
+    /// </summary>
+    public static void Initialize()
+    {
+        RegisterQueryRoutes();
+        RegisterModifyRoutes();
+        RegisterManagementRoutes();
+
+        _ = new RewardModel(); // 预先加载RewardModel类型，避免首次使用时的反射性能问题
+    }
+
+    /// <summary>
+    /// 注册查询相关的API端点
+    /// </summary>
+    private static void RegisterQueryRoutes()
+    {
+        // GET /api/v1/reward/list - 获取所有待处理的奖励
+        ApiRouter.Register("GET", "api/v1/reward/list", context =>
+        {
+            var result = RewardUtils.GetPendingRewards();
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+
+        // GET /api/v1/reward/status - 获取奖励池的状态
+        ApiRouter.Register("GET", "api/v1/reward/status", context =>
+        {
+            var result = RewardUtils.GetPoolStatus();
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// 注册修改奖励的API端点
+    /// </summary>
+    private static void RegisterModifyRoutes()
+    {
+        // POST /api/v1/reward/add - 添加单个奖励
+        ApiRouter.Register("POST", "api/v1/reward/add", context =>
+        {
+            var reward = ParseRequestBody<RewardModel>(context);
+            if (reward == null)
+            {
+                McpMod.WriteJsonResponse(context.Response, new
+                {
+                    status = "error",
+                    message = "Invalid request body"
+                });
+                return Task.CompletedTask;
+            }
+
+            var result = RewardUtils.SubmitReward(reward);
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+
+        // POST /api/v1/reward/add_batch - 批量添加奖励
+        ApiRouter.Register("POST", "api/v1/reward/add_batch", context =>
+        {
+            var rewards = ParseRequestBody<RewardModel[]>(context);
+            if (rewards == null || rewards.Length == 0)
+            {
+                McpMod.WriteJsonResponse(context.Response, new
+                {
+                    status = "error",
+                    message = "Invalid request body or empty rewards array"
+                });
+                return Task.CompletedTask;
+            }
+
+            var result = RewardUtils.SubmitRewards(rewards);
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+
+        // POST /api/v1/reward/remove - 移除单个奖励
+        ApiRouter.Register("POST", "api/v1/reward/remove", context =>
+        {
+            var reward = ParseRequestBody<RewardModel>(context);
+            if (reward == null)
+            {
+                McpMod.WriteJsonResponse(context.Response, new
+                {
+                    status = "error",
+                    message = "Invalid request body"
+                });
+                return Task.CompletedTask;
+            }
+
+            var result = RewardUtils.RemoveReward(reward);
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// 注册奖励池管理的API端点
+    /// </summary>
+    private static void RegisterManagementRoutes()
+    {
+        // DELETE /api/v1/reward/clear - 清空奖励池
+        ApiRouter.Register("DELETE", "api/v1/reward/clear", context =>
+        {
+            var result = RewardUtils.ClearAllRewards();
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+
+        // POST /api/v1/reward/clear - 清空奖励池（POST也支持，便于某些客户端）
+        ApiRouter.Register("POST", "api/v1/reward/clear", context =>
+        {
+            var result = RewardUtils.ClearAllRewards();
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// 从请求体中解析JSON数据
+    /// </summary>
+    private static T? ParseRequestBody<T>(HttpListenerContext context) where T : class
+    {
+        using var reader = new StreamReader(context.Request.InputStream, leaveOpen: false);
+        var json = reader.ReadToEnd();
+        
+        if (string.IsNullOrWhiteSpace(json))
+            return null;
+
+        return JsonSerializer.Deserialize<T>(json);
+    }
+}
+
+
+
+
+

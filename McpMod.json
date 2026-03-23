@@ -1,0 +1,11 @@
+﻿{
+  "id": "McpMod",           
+  "name": "McpMod",
+  "author": "Luviagelita",
+  "description": "Model Context Protocol Server for Slay the Spire2.",
+  "version": "0.1.0",
+  "has_pck": true,         
+  "has_dll": true,        
+  "dependencies": [],     
+  "affects_gameplay": false
+}

@@ -5,11 +5,9 @@ using System.Text;
 using System.Text.Json;
 using Godot;
 using HarmonyLib;
+using McpMod.FuturePredictor;
 using McpMod.McpRewardInjector;
 using McpMod.McpPlayerManager;
-using MegaCrit.Sts2.Core.Combat;
-using MegaCrit.Sts2.Core.Context;
-using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Modding;
 
@@ -63,6 +61,7 @@ public static class McpMod
         // Initialize module routes
         PlayerUtils.Initialize();
         RewardRoutes.Initialize();
+        FuturePredictorRoutes.Initialize();
         
         ApiRouter.Register("GET", "/",context =>
         {

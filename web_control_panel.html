@@ -480,6 +480,24 @@
                     <div id="rewardMessage"></div>
                 </div>
             </div>
+
+            <!-- 药水预测面板 -->
+            <div class="panel">
+                <div class="panel-header">🧪 药水预测</div>
+                <div class="panel-content">
+                    <div id="potionPredictionMessage"></div>
+                    <div id="potionPredictionResult" style="margin-top: 15px;"></div>
+                </div>
+            </div>
+
+            <!-- HiddenGem预测面板 -->
+            <div class="panel">
+                <div class="panel-header">💎 HiddenGem预测</div>
+                <div class="panel-content">
+                    <div id="hiddenGemMessage"></div>
+                    <div id="hiddenGemResult" style="margin-top: 15px;"></div>
+                </div>
+            </div>
         </div>
 
         <!-- 卡牌移动面板 -->
@@ -537,12 +555,11 @@
             updatePlayerPiles();
         }
 
-        // 定时更新牌堆数据
-        setInterval(updatePlayerPiles, 1000);
+        // 定时更新所有数据
+        setInterval(updateAllData, 1000);
 
         // 初始加载
-        updatePlayerPiles();
-        updateRewardList();
+        updateAllData();
 
         // 切换 Tab
         function switchTab(tabName) {
@@ -551,6 +568,18 @@
             
             event.target.classList.add('active');
             document.getElementById(tabName).classList.add('active');
+        }
+
+        // ========== 综合更新功能 ==========
+
+        async function updateAllData() {
+            // 并行更新所有数据
+            await Promise.all([
+                updatePlayerPiles(),
+                updateRewardList(),
+                updatePotionPredictions(),
+                updateHiddenGemPrediction()
+            ]);
         }
 
         // ========== 牌堆功能 ==========
@@ -841,6 +870,197 @@
 
         function clearCardForm() {
             document.getElementById('cardName').value = '';
+        }
+
+        // ========== 药水预测功能 ==========
+
+        async function updatePotionPredictions() {
+            const messageEl = document.getElementById('potionPredictionMessage');
+            const resultEl = document.getElementById('potionPredictionResult');
+
+            try {
+                // 并行获取所有药水预测
+                const [colorlessRes, powerRes, skillRes, attackRes] = await Promise.all([
+                    fetch(`${API_BASE}/api/v1/predict/potion/colorless`),
+                    fetch(`${API_BASE}/api/v1/predict/potion/power`),
+                    fetch(`${API_BASE}/api/v1/predict/potion/skill`),
+                    fetch(`${API_BASE}/api/v1/predict/potion/attack`)
+                ]);
+
+                const [colorlessData, powerData, skillData, attackData] = await Promise.all([
+                    colorlessRes.json(),
+                    powerRes.json(),
+                    skillRes.json(),
+                    attackRes.json()
+                ]);
+
+                // 检查是否有错误
+                const errors = [];
+                if (colorlessData.status !== 'ok') errors.push('Colorless');
+                if (powerData.status !== 'ok') errors.push('Power');
+                if (skillData.status !== 'ok') errors.push('Skill');
+                if (attackData.status !== 'ok') errors.push('Attack');
+
+                if (errors.length > 0) {
+                    showMessage('potionPredictionMessage', `✗ ${errors.join(', ')} 预测失败`, 'error');
+                    resultEl.innerHTML = '';
+                    return;
+                }
+
+                // 显示所有预测结果
+                displayAllPotionPredictions(colorlessData, powerData, skillData, attackData, resultEl);
+                messageEl.style.display = 'none'; // 隐藏消息，因为成功了
+
+            } catch (error) {
+                showMessage('potionPredictionMessage', '无法连接到服务器', 'error');
+                console.error('Error predicting potions:', error);
+                resultEl.innerHTML = '';
+            }
+        }
+
+        function displayAllPotionPredictions(colorlessData, powerData, skillData, attackData, resultEl) {
+            const predictions = [
+                { data: colorlessData, type: 'colorless', name: 'Colorless药水' },
+                { data: powerData, type: 'power', name: 'Power药水' },
+                { data: skillData, type: 'skill', name: 'Skill药水' },
+                { data: attackData, type: 'attack', name: 'Attack药水' }
+            ];
+
+            let html = '';
+
+            predictions.forEach(pred => {
+                html += `
+                    <div style="margin-bottom: 20px;">
+                        <div style="font-weight: bold; color: #667eea; margin-bottom: 10px; border-bottom: 2px solid #e0e0e0; padding-bottom: 5px;">
+                            ${pred.name} 预测结果：
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr; gap: 8px;">
+                `;
+
+                pred.data.predictedCards.forEach((card, index) => {
+                    html += `
+                        <div style="background: #f9f9f9; border-left: 4px solid #667eea; padding: 10px; border-radius: 4px;">
+                            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 6px;">
+                                <div>
+                                    <div style="font-weight: bold; color: #333; font-size: 13px;">${index + 1}. ${card.name}</div>
+                                    <div style="color: #666; font-size: 11px; margin-top: 2px;">
+                                        ${card.cardType} | ${card.rarity} | 费用: ${card.energyCost}
+                                        ${card.isUpgraded ? ` | ✓ 升级Lv.${card.upgradeLevel}` : ''}
+                                    </div>
+                                </div>
+                            </div>
+                            <div style="background: white; padding: 6px; border-radius: 3px; font-size: 11px; color: #666; line-height: 1.4;">
+                                ${card.description || '无描述'}
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += `
+                        </div>
+                    </div>
+                `;
+            });
+
+            resultEl.innerHTML = html;
+        }
+
+        // ========== HiddenGem预测功能 ==========
+
+        async function updateHiddenGemPrediction() {
+            const messageEl = document.getElementById('hiddenGemMessage');
+            const resultEl = document.getElementById('hiddenGemResult');
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/predict/card/hiddengem`);
+                const data = await response.json();
+
+                if (data.status === 'ok') {
+                    displayHiddenGemPredictionResult(data, resultEl);
+                    messageEl.style.display = 'none'; // 隐藏消息，因为成功了
+                } else {
+                    showMessage('hiddenGemMessage', `✗ ${data.message}`, 'error');
+                    resultEl.innerHTML = '';
+                }
+            } catch (error) {
+                showMessage('hiddenGemMessage', '无法连接到服务器', 'error');
+                console.error('Error predicting HiddenGem:', error);
+                resultEl.innerHTML = '';
+            }
+        }
+
+        function displayHiddenGemPredictionResult(data, resultEl) {
+            let html = `
+                <div style="margin-bottom: 20px;">
+                    <!-- 统计信息 -->
+                    <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px; border-radius: 4px; margin-bottom: 15px;">
+                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; font-size: 14px;">
+                            <div>
+                                <div style="opacity: 0.8;">总卡牌数</div>
+                                <div style="font-size: 20px; font-weight: bold;">${data.stats.totalDrawPileCards}</div>
+                            </div>
+                            <div>
+                                <div style="opacity: 0.8;">可选卡牌</div>
+                                <div style="font-size: 20px; font-weight: bold;">${data.stats.playableCandidates}</div>
+                            </div>
+                            <div>
+                                <div style="opacity: 0.8;">优先卡牌</div>
+                                <div style="font-size: 20px; font-weight: bold;">${data.stats.preferredCandidates}</div>
+                            </div>
+                            <div>
+                                <div style="opacity: 0.8;">选择范围</div>
+                                <div style="font-size: 20px; font-weight: bold;">${data.stats.selectedFromPreferred ? '优先卡牌' : '所有卡牌'}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 被选中的卡牌 -->
+                    ${data.selectedCard ? `
+                        <div style="background: #e8f5e9; border-left: 4px solid #10b981; padding: 15px; border-radius: 4px; margin-bottom: 15px;">
+                            <div style="color: #1b5e20; font-weight: bold; margin-bottom: 10px;">🎯 被选中的卡牌</div>
+                            <div style="background: white; padding: 12px; border-radius: 3px;">
+                                <div style="font-weight: bold; color: #333; font-size: 16px; margin-bottom: 8px;">
+                                    ${data.selectedCard.name}
+                                </div>
+                                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; font-size: 12px; color: #666; margin-bottom: 10px;">
+                                    <div>类型: <strong>${data.selectedCard.cardType}</strong></div>
+                                    <div>稀有度: <strong>${data.selectedCard.rarity}</strong></div>
+                                    <div>费用: <strong>${data.selectedCard.energyCost}</strong></div>
+                                    <div>位置: <strong>索引 ${data.selectedCard.index}</strong></div>
+                                </div>
+                                ${data.selectedCard.isUpgraded ? `<div style="color: #10b981; font-size: 12px;">✓ 已升级 (等级 ${data.selectedCard.upgradeLevel})</div>` : ''}
+                                <div style="background: #f5f5f5; padding: 8px; border-radius: 3px; font-size: 12px; color: #666; margin-top: 8px; line-height: 1.5;">
+                                    ${data.selectedCard.description || '无描述'}
+                                </div>
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <!-- 候选卡牌列表 -->
+                    <div style="margin-top: 20px;">
+                        <div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">
+                            📋 所有候选卡牌 (${data.allCandidates.length}张)
+                        </div>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px;">
+                            ${data.allCandidates.map((card, index) => `
+                                <div style="background: ${card.isPreferred ? '#fff3e0' : '#f9f9f9'}; border: 2px solid ${card.isPreferred ? '#ff9800' : '#e0e0e0'}; padding: 12px; border-radius: 4px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.1)'" onmouseout="this.style.transform=''; this.style.boxShadow=''">
+                                    <div style="font-weight: bold; color: #333; font-size: 13px; margin-bottom: 6px; word-break: break-word;">
+                                        ${card.name}
+                                    </div>
+                                    <div style="font-size: 11px; color: #666; margin-bottom: 6px; line-height: 1.4;">
+                                        <div>类型: ${card.cardType}</div>
+                                        <div>费用: ${card.energyCost}</div>
+                                        <div>稀有: ${card.rarity}</div>
+                                    </div>
+                                    ${card.isPreferred ? '<div style="background: #ff9800; color: white; padding: 2px 6px; border-radius: 2px; font-size: 10px; font-weight: bold; text-align: center;">优先</div>' : ''}
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            resultEl.innerHTML = html;
         }
 
         // ========== 工具函数 ==========

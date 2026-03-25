@@ -14,12 +14,12 @@ public static class RewardPool
     /// <summary>
     /// 控制是否在战斗中应用奖励修改
     /// </summary>
-    public static bool IsCombatRewardEnabled { get; set; } = false;
+    public static bool IsCombatRewardEnabled { get; set; }
     
     /// <summary>
     /// 控制是否在商店中应用奖励修改
     /// </summary>
-    public static bool IsShopRewardEnabled { get; set; } = false;
+    public static bool IsShopRewardEnabled { get; set; }
 
     #region Combat Rewards
 

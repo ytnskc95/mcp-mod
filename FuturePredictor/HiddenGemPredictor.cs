@@ -112,7 +112,7 @@ public static class HiddenGemPredictor
                     name = c.Title,
                     cardType = c.Type.ToString(),
                     rarity = c.Rarity.ToString(),
-                    description = c.Description,
+                    description = c.Description.GetRawText(),
                     energyCost = c.EnergyCost.Canonical,
                     isUpgraded = c.IsUpgraded,
                     upgradeLevel = c.CurrentUpgradeLevel,
@@ -126,7 +126,7 @@ public static class HiddenGemPredictor
                         name = selectedCard.Title,
                         cardType = selectedCard.Type.ToString(),
                         rarity = selectedCard.Rarity.ToString(),
-                        description = selectedCard.Description,
+                        description = selectedCard.Description.GetRawText(),
                         energyCost = selectedCard.EnergyCost.Canonical,
                         isUpgraded = selectedCard.IsUpgraded,
                         upgradeLevel = selectedCard.CurrentUpgradeLevel

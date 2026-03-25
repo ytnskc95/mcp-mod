@@ -69,7 +69,7 @@ public static class PotionPredictor
                     name = c.Title,
                     cardType = c.Type.ToString(),
                     rarity = c.Rarity.ToString(),
-                    description = c.Description,
+                    description = c.Description.GetRawText(),
                     energyCost = c.EnergyCost.Canonical,
                     isUpgraded = c.IsUpgraded,
                     upgradeLevel = c.CurrentUpgradeLevel
@@ -134,7 +134,7 @@ public static class PotionPredictor
                     name = c.Title,
                     cardType = c.Type.ToString(),
                     rarity = c.Rarity.ToString(),
-                    description = c.Description,
+                    description = c.Description.GetRawText(),
                     energyCost = c.EnergyCost.Canonical,
                     isUpgraded = c.IsUpgraded,
                     upgradeLevel = c.CurrentUpgradeLevel
@@ -199,7 +199,7 @@ public static class PotionPredictor
                     name = c.Title,
                     cardType = c.Type.ToString(),
                     rarity = c.Rarity.ToString(),
-                    description = c.Description,
+                    description = c.Description.GetRawText(),
                     energyCost = c.EnergyCost.Canonical,
                     isUpgraded = c.IsUpgraded,
                     upgradeLevel = c.CurrentUpgradeLevel
@@ -264,7 +264,7 @@ public static class PotionPredictor
                     name = c.Title,
                     cardType = c.Type.ToString(),
                     rarity = c.Rarity.ToString(),
-                    description = c.Description,
+                    description = c.Description.GetRawText(),
                     energyCost = c.EnergyCost.Canonical,
                     isUpgraded = c.IsUpgraded,
                     upgradeLevel = c.CurrentUpgradeLevel

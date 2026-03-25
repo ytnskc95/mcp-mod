@@ -1,6 +1,4 @@
-﻿using MegaCrit.Sts2.Core.Entities.Players;
-
-namespace McpMod.McpPlayerManager;
+﻿namespace McpMod.McpPlayerManager;
 
 public static class CardUtils
 {

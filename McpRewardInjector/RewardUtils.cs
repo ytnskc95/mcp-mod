@@ -72,7 +72,7 @@ public static class RewardUtils
         var addedRewards = new List<string>();
         var failedRewards = new List<string>();
 
-        foreach (var reward in rewards!)
+        foreach (var reward in rewards)
         {
             if (string.IsNullOrWhiteSpace(reward.Name))
             {
@@ -142,7 +142,7 @@ public static class RewardUtils
         var addedRewards = new List<string>();
         var failedRewards = new List<string>();
 
-        foreach (var reward in rewards!)
+        foreach (var reward in rewards)
         {
             if (string.IsNullOrWhiteSpace(reward.Name))
             {

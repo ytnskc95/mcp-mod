@@ -200,7 +200,8 @@ public static class McpMod
             // 查全局路由表
             var task = RunOnMainThread(() =>
                 {
-                    Logger.Info($"[STS2 MCP] {request.HttpMethod} {request.Url?.AbsolutePath}");
+                    // Logger.Info($"[STS2 MCP] {request.HttpMethod} {request.Url?.AbsolutePath}");
+                    // return ApiRouter.RouteAsync(context).GetAwaiter().GetResult();
                     return ApiRouter.RouteAsync(context).GetAwaiter().GetResult();
                 }
             );

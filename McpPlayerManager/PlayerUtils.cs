@@ -2,6 +2,7 @@
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Runs;
 
 namespace McpMod.McpPlayerManager;
 
@@ -77,9 +78,16 @@ public static class PlayerUtils
         });
     }
 
-    public static Player? GetCurrentPlayer()
+    public static Player? GetCombatPlayer()
     {
         var instance = CombatManager.Instance;
+        var state = instance.DebugOnlyGetState();
+        return LocalContext.GetMe(state);
+    }
+    
+    public static Player? GetCurrentPlayer()
+    {
+        var instance  = RunManager.Instance;
         var state = instance.DebugOnlyGetState();
         return LocalContext.GetMe(state);
     }
@@ -100,7 +108,7 @@ public static class PlayerUtils
             };
         }
 
-        var player = GetCurrentPlayer();
+        var player = GetCombatPlayer();
         if (player == null) return EmptyDeck();
         var combatState = player.PlayerCombatState!;
         

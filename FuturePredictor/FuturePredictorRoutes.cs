@@ -72,7 +72,7 @@ public static class FuturePredictorRoutes
         // 预测HiddenGem会选择的卡牌
         ApiRouter.Register("GET", "api/v1/predict/card/hiddengem", context =>
         {
-            var player = PlayerUtils.GetCurrentPlayer();
+            var player = PlayerUtils.GetCombatPlayer();
             var result = player != null 
                 ? HiddenGemPredictor.PredictHiddenGem(player)
                 : new { status = "error", message = "Player not found" };

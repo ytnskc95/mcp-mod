@@ -76,7 +76,7 @@
 
         .panel-content {
             padding: 20px;
-            max-height: 500px;
+            max-height: 800px;
             overflow-y: auto;
         }
 
@@ -419,6 +419,46 @@
         .tab-content.active {
             display: block;
         }
+
+        .reward-type-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .reward-type-btn {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            background: white;
+            color: #666;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s;
+            text-align: center;
+        }
+
+        .reward-type-btn:hover {
+            border-color: #667eea;
+            color: #667eea;
+        }
+
+        .reward-type-btn.active {
+            background: #667eea;
+            border-color: #667eea;
+            color: white;
+        }
+
+        .reward-type-btn.active.combat {
+            background: #dc2626;
+            border-color: #dc2626;
+        }
+
+        .reward-type-btn.active.shop {
+            background: #2563eb;
+            border-color: #2563eb;
+        }
     </style>
 </head>
 <body>
@@ -451,6 +491,7 @@
                     <div class="tabs">
                         <button class="tab-btn active" onclick="switchTab('reward-list')">奖励列表</button>
                         <button class="tab-btn" onclick="switchTab('reward-add')">添加奖励</button>
+                        <button class="tab-btn" onclick="switchTab('reward-batch')">批量添加</button>
                     </div>
 
                     <!-- 奖励列表 Tab -->
@@ -458,11 +499,20 @@
                         <div id="rewardList"></div>
                         <div class="control-panel">
                             <button class="btn-danger" onclick="clearAllRewards()">清空所有奖励</button>
+                            <button class="btn-danger" onclick="clearCombatRewards()">清空战斗奖励</button>
+                            <button class="btn-danger" onclick="clearShopRewards()">清空商店奖励</button>
                         </div>
                     </div>
 
                     <!-- 添加奖励 Tab -->
                     <div id="reward-add" class="tab-content">
+                        <div class="form-group">
+                            <label>奖励类型</label>
+                            <div class="reward-type-buttons">
+                                <button type="button" class="reward-type-btn active combat" data-type="combat" onclick="selectRewardType('combat', 'single')">⚔️ 战斗奖励</button>
+                                <button type="button" class="reward-type-btn" data-type="shop" onclick="selectRewardType('shop', 'single')">🛒 商店奖励</button>
+                            </div>
+                        </div>
                         <div class="form-group">
                             <label>奖励名称</label>
                             <input type="text" id="rewardName" placeholder="输入卡牌名称，如 Strike">
@@ -477,43 +527,60 @@
                         </div>
                     </div>
 
+                    <!-- 批量添加 Tab -->
+                    <div id="reward-batch" class="tab-content">
+                        <div class="form-group">
+                            <label>奖励类型</label>
+                            <div class="reward-type-buttons">
+                                <button type="button" class="reward-type-btn active combat" data-type="combat" onclick="selectRewardType('combat', 'batch')">⚔️ 战斗奖励</button>
+                                <button type="button" class="reward-type-btn" data-type="shop" onclick="selectRewardType('shop', 'batch')">🛒 商店奖励</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>奖励名称列表（每行一个）</label>
+                            <textarea id="batchRewardNames" placeholder="Strike&#10;Defend&#10;Bash" rows="8"></textarea>
+                        </div>
+                        <div class="button-group">
+                            <button class="btn-primary" onclick="addBatchRewards()">批量添加奖励</button>
+                            <button class="btn-secondary" onclick="clearBatchForm()">清空</button>
+                        </div>
+                    </div>
+
                     <div id="rewardMessage"></div>
                 </div>
             </div>
 
-            <!-- 药水预测面板 -->
+            <!-- 预测管理面板 -->
             <div class="panel">
-                <div class="panel-header">🧪 药水预测</div>
+                <div class="panel-header">🔮 预测管理</div>
                 <div class="panel-content">
-                    <div id="potionPredictionMessage"></div>
-                    <div id="potionPredictionResult" style="margin-top: 15px;"></div>
+                    <div class="reward-type-buttons" id="predictionTypeButtons" style="margin-bottom: 15px;">
+                        <button type="button" class="reward-type-btn active" data-prediction-type="colorless" onclick="selectPredictionType('colorless')">☁️ 无色药水</button>
+                        <button type="button" class="reward-type-btn" data-prediction-type="power" onclick="selectPredictionType('power')">💪 能力药水</button>
+                        <button type="button" class="reward-type-btn" data-prediction-type="skill" onclick="selectPredictionType('skill')">⚡ 技能药水</button>
+                        <button type="button" class="reward-type-btn" data-prediction-type="attack" onclick="selectPredictionType('attack')">⚔️ 攻击药水</button>
+                        <button type="button" class="reward-type-btn" data-prediction-type="gem" onclick="selectPredictionType('gem')">💎 未掘宝石</button>
+                    </div>
+                    <div id="predictionMessage"></div>
+                    <div id="predictionResult" style="margin-top: 15px;"></div>
                 </div>
             </div>
 
-            <!-- HiddenGem预测面板 -->
-            <div class="panel">
-                <div class="panel-header">💎 HiddenGem预测</div>
+            <!-- 卡牌移动面板 -->
+            <div class="panel full-width">
+                <div class="panel-header">🎴 卡牌操作</div>
                 <div class="panel-content">
-                    <div id="hiddenGemMessage"></div>
-                    <div id="hiddenGemResult" style="margin-top: 15px;"></div>
+                    <div class="form-group">
+                        <label>输入卡牌名称</label>
+                        <input type="text" id="cardName" placeholder="输入要移动的卡牌名称，如 Strike">
+                    </div>
+                    <div class="button-group">
+                        <button class="btn-primary" onclick="moveCardToTop()">移到牌堆顶部</button>
+                        <button class="btn-primary" onclick="moveCardToBottom()">移到牌堆底部</button>
+                        <button class="btn-secondary" onclick="clearCardForm()">清空</button>
+                    </div>
+                    <div id="cardMessage"></div>
                 </div>
-            </div>
-        </div>
-
-        <!-- 卡牌移动面板 -->
-        <div class="panel full-width">
-            <div class="panel-header">🎴 卡牌操作</div>
-            <div class="panel-content">
-                <div class="form-group">
-                    <label>输入卡牌名称</label>
-                    <input type="text" id="cardName" placeholder="输入要移动的卡牌名称，如 Strike">
-                </div>
-                <div class="button-group">
-                    <button class="btn-primary" onclick="moveCardToTop()">移到牌堆顶部</button>
-                    <button class="btn-primary" onclick="moveCardToBottom()">移到牌堆底部</button>
-                    <button class="btn-secondary" onclick="clearCardForm()">清空</button>
-                </div>
-                <div id="cardMessage"></div>
             </div>
         </div>
     </div>
@@ -570,6 +637,28 @@
             document.getElementById(tabName).classList.add('active');
         }
 
+        // ========== 消息显示功能 ==========
+
+        /**
+         * 显示消息提示
+         * @param {string} elementId - 消息元素的ID
+         * @param {string} message - 消息内容
+         * @param {string} type - 消息类型 (success, error, info)
+         */
+        function showMessage(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            if (!element) return;
+
+            element.textContent = message;
+            element.className = `message ${type}`;
+            element.style.display = 'block';
+
+            // 3秒后自动隐藏
+            setTimeout(() => {
+                element.style.display = 'none';
+            }, 3000);
+        }
+
         // ========== 综合更新功能 ==========
 
         async function updateAllData() {
@@ -577,8 +666,7 @@
             await Promise.all([
                 updatePlayerPiles(),
                 updateRewardList(),
-                updatePotionPredictions(),
-                updateHiddenGemPrediction()
+                updateAllPredictions()
             ]);
         }
 
@@ -657,13 +745,16 @@
 
         // ========== 奖励功能 ==========
 
+        // 存储当前选中的奖励类型
+        let selectedRewardType = 'combat';
+
         async function updateRewardList() {
             try {
                 const response = await fetch(`${API_BASE}/api/v1/reward/list`);
                 const data = await response.json();
 
                 if (data.status === 'ok') {
-                    displayRewards(data.rewards);
+                    displayRewards(data);
                 } else {
                     displayRewardError(data.message);
                 }
@@ -672,20 +763,48 @@
             }
         }
 
-        function displayRewards(rewards) {
+        function displayRewards(data) {
             const rewardList = document.getElementById('rewardList');
             
-            if (rewards.length === 0) {
-                rewardList.innerHTML = '<div class="empty-state">暂无奖励</div>';
-                return;
-            }
+            let html = '';
 
-            let html = rewards.map(reward => `
-                <div class="reward-item">
-                    <span class="reward-name">${reward}</span>
-                    <button class="reward-remove-btn" onclick="removeReward('${reward}')">删除</button>
-                </div>
-            `).join('');
+            // 战斗奖励
+            html += `
+                <div style="margin-bottom: 20px;">
+                    <div style="font-weight: bold; color: #dc2626; margin-bottom: 10px; border-bottom: 2px solid #e0e0e0; padding-bottom: 5px;">
+                        ⚔️ 战斗奖励 (${data.combat.count})
+                    </div>
+            `;
+            if (data.combat.rewards.length === 0) {
+                html += '<div class="empty-state">无战斗奖励</div>';
+            } else {
+                html += data.combat.rewards.map(reward => `
+                    <div class="reward-item">
+                        <span class="reward-name">${reward}</span>
+                        <button class="reward-remove-btn" onclick="removeCombatReward('${reward}')">删除</button>
+                    </div>
+                `).join('');
+            }
+            html += '</div>';
+
+            // 商店奖励
+            html += `
+                <div style="margin-bottom: 20px;">
+                    <div style="font-weight: bold; color: #2563eb; margin-bottom: 10px; border-bottom: 2px solid #e0e0e0; padding-bottom: 5px;">
+                        🛒 商店奖励 (${data.shop.count})
+                    </div>
+            `;
+            if (data.shop.rewards.length === 0) {
+                html += '<div class="empty-state">无商店奖励</div>';
+            } else {
+                html += data.shop.rewards.map(reward => `
+                    <div class="reward-item">
+                        <span class="reward-name">${reward}</span>
+                        <button class="reward-remove-btn" onclick="removeShopReward('${reward}')">删除</button>
+                    </div>
+                `).join('');
+            }
+            html += '</div>';
 
             rewardList.innerHTML = html;
         }
@@ -698,6 +817,7 @@
         async function addReward() {
             const name = document.getElementById('rewardName').value.trim();
             const desc = document.getElementById('rewardDesc').value.trim();
+            const type = selectedRewardType;
 
             if (!name) {
                 showMessage('rewardMessage', '请输入奖励名称', 'error');
@@ -705,33 +825,89 @@
             }
 
             try {
-                const response = await fetch(`${API_BASE}/api/v1/reward/add`, {
+                const payload = { Name: name };
+                if (desc) {
+                    payload.description = desc;
+                }
+
+                const apiUrl = `${API_BASE}/api/v1/reward/${type}/add`;
+                console.log(`发送请求到: ${apiUrl}`, payload);
+
+                const response = await fetch(apiUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        Name: name,
-                        description: desc || null
-                    })
+                    body: JSON.stringify(payload)
+                });
+
+                console.log(`响应状态: ${response.status} ${response.statusText}`);
+
+                // 检查HTTP状态
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error(`HTTP错误 ${response.status}:`, errorText);
+                    showMessage('rewardMessage', `✗ 服务器错误 (${response.status}): ${response.statusText}`, 'error');
+                    return;
+                }
+
+                const data = await response.json();
+                console.log('响应数据:', data);
+
+                if (data.status === 'ok') {
+                    showMessage('rewardMessage', `✓ ${type === 'combat' ? '战斗' : '商店'}奖励 "${name}" 已添加`, 'success');
+                    clearRewardForm();
+                    updateRewardList();
+                } else {
+                    showMessage('rewardMessage', `✗ ${data.message || '添加失败'}`, 'error');
+                }
+            } catch (error) {
+                console.error('添加奖励错误:', error);
+                showMessage('rewardMessage', `✗ 连接失败: ${error.message}`, 'error');
+            }
+        }
+
+        async function addBatchRewards() {
+            const namesText = document.getElementById('batchRewardNames').value.trim();
+            const type = selectedRewardType;
+
+            if (!namesText) {
+                showMessage('rewardMessage', '请输入奖励名称', 'error');
+                return;
+            }
+
+            const names = namesText.split('\n').map(name => name.trim()).filter(name => name);
+
+            if (names.length === 0) {
+                showMessage('rewardMessage', '请输入至少一个有效的奖励名称', 'error');
+                return;
+            }
+
+            try {
+                const rewards = names.map(name => ({ Name: name }));
+                const response = await fetch(`${API_BASE}/api/v1/reward/${type}/add_batch`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(rewards)
                 });
 
                 const data = await response.json();
 
                 if (data.status === 'ok') {
-                    showMessage('rewardMessage', `✓ 奖励 "${name}" 已添加`, 'success');
-                    clearRewardForm();
+                    const count = data.total_added || data.added_count || names.length;
+                    showMessage('rewardMessage', `✓ 已成功添加 ${count} 个${type === 'combat' ? '战斗' : '商店'}奖励`, 'success');
+                    clearBatchForm();
                     updateRewardList();
                 } else {
-                    showMessage('rewardMessage', `✗ ${data.message}`, 'error');
+                    showMessage('rewardMessage', `✗ ${data.message || '批量添加失败'}`, 'error');
                 }
             } catch (error) {
-                showMessage('rewardMessage', '添加失败，无法连接到服务器', 'error');
-                console.error('Error adding reward:', error);
+                showMessage('rewardMessage', '批量添加失败，无法连接到服务器', 'error');
+                console.error('Error adding batch rewards:', error);
             }
         }
 
-        async function removeReward(rewardName) {
+        async function removeCombatReward(rewardName) {
             try {
-                const response = await fetch(`${API_BASE}/api/v1/reward/remove`, {
+                const response = await fetch(`${API_BASE}/api/v1/reward/combat/remove`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ Name: rewardName })
@@ -740,14 +916,36 @@
                 const data = await response.json();
 
                 if (data.status === 'ok') {
-                    showMessage('rewardMessage', `✓ 奖励已删除`, 'success');
+                    showMessage('rewardMessage', `✓ 战斗奖励 "${rewardName}" 已删除`, 'success');
                     updateRewardList();
                 } else {
-                    showMessage('rewardMessage', `✗ ${data.message}`, 'error');
+                    showMessage('rewardMessage', `✗ ${data.message || '删除失败'}`, 'error');
                 }
             } catch (error) {
                 showMessage('rewardMessage', '删除失败，无法连接到服务器', 'error');
-                console.error('Error removing reward:', error);
+                console.error('Error removing combat reward:', error);
+            }
+        }
+
+        async function removeShopReward(rewardName) {
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/reward/shop/remove`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ Name: rewardName })
+                });
+
+                const data = await response.json();
+
+                if (data.status === 'ok') {
+                    showMessage('rewardMessage', `✓ 商店奖励 "${rewardName}" 已删除`, 'success');
+                    updateRewardList();
+                } else {
+                    showMessage('rewardMessage', `✗ ${data.message || '删除失败'}`, 'error');
+                }
+            } catch (error) {
+                showMessage('rewardMessage', '删除失败，无法连接到服务器', 'error');
+                console.error('Error removing shop reward:', error);
             }
         }
 
@@ -756,13 +954,14 @@
 
             try {
                 const response = await fetch(`${API_BASE}/api/v1/reward/clear`, {
-                    method: 'DELETE'
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
                 });
 
                 const data = await response.json();
 
                 if (data.status === 'ok') {
-                    showMessage('rewardMessage', `✓ 已清空 ${data.cleared_count} 个奖励`, 'success');
+                    showMessage('rewardMessage', `✓ 已清空 ${data.total_cleared || 0} 个奖励`, 'success');
                     updateRewardList();
                 } else {
                     showMessage('rewardMessage', `✗ ${data.message}`, 'error');
@@ -773,12 +972,290 @@
             }
         }
 
+        async function clearCombatRewards() {
+            if (!confirm('确定要清空所有战斗奖励吗？')) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/reward/combat/clear`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+
+                const data = await response.json();
+
+                if (data.status === 'ok') {
+                    const count = data.cleared_count || data.total_cleared || 0;
+                    showMessage('rewardMessage', `✓ 已清空 ${count} 个战斗奖励`, 'success');
+                    updateRewardList();
+                } else {
+                    showMessage('rewardMessage', `✗ ${data.message}`, 'error');
+                }
+            } catch (error) {
+                showMessage('rewardMessage', '清空失败，无法连接到服务器', 'error');
+                console.error('Error clearing combat rewards:', error);
+            }
+        }
+
+        async function clearShopRewards() {
+            if (!confirm('确定要清空所有商店奖励吗？')) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/reward/shop/clear`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+
+                const data = await response.json();
+
+                if (data.status === 'ok') {
+                    const count = data.cleared_count || data.total_cleared || 0;
+                    showMessage('rewardMessage', `✓ 已清空 ${count} 个商店奖励`, 'success');
+                    updateRewardList();
+                } else {
+                    showMessage('rewardMessage', `✗ ${data.message}`, 'error');
+                }
+            } catch (error) {
+                showMessage('rewardMessage', '清空失败，无法连接到服务器', 'error');
+                console.error('Error clearing shop rewards:', error);
+            }
+        }
+
         function clearRewardForm() {
             document.getElementById('rewardName').value = '';
             document.getElementById('rewardDesc').value = '';
         }
 
-        // ========== 卡牌移动功能 ==========
+        function clearBatchForm() {
+            document.getElementById('batchRewardNames').value = '';
+        }
+
+        function updateRewardTypeDescription() {
+            // 可以添加类型描述更新逻辑
+        }
+
+        function selectRewardType(type, mode) {
+            selectedRewardType = type;
+            
+            const buttons = document.querySelectorAll('.reward-type-btn');
+            buttons.forEach(btn => {
+                if (btn.dataset.type === type) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+        }
+
+        // ========== 预测功能 ==========
+
+        let currentPredictionType = 'colorless';
+        let cachedPredictions = {};
+
+        async function updateAllPredictions() {
+            const messageEl = document.getElementById('predictionMessage');
+            const resultEl = document.getElementById('predictionResult');
+
+            try {
+                // 并行获取所有预测数据
+                const [colorlessRes, powerRes, skillRes, attackRes, gemRes] = await Promise.all([
+                    fetch(`${API_BASE}/api/v1/predict/potion/colorless`),
+                    fetch(`${API_BASE}/api/v1/predict/potion/power`),
+                    fetch(`${API_BASE}/api/v1/predict/potion/skill`),
+                    fetch(`${API_BASE}/api/v1/predict/potion/attack`),
+                    fetch(`${API_BASE}/api/v1/predict/card/hiddengem`)
+                ]);
+
+                // 检查所有响应是否成功
+                if (!colorlessRes.ok || !powerRes.ok || !skillRes.ok || !attackRes.ok || !gemRes.ok) {
+                    resultEl.innerHTML = `<div class="empty-state">⚠️ 获取预测数据失败</div>`;
+                    return;
+                }
+
+                const [colorlessData, powerData, skillData, attackData, gemData] = await Promise.all([
+                    colorlessRes.json(),
+                    powerRes.json(),
+                    skillRes.json(),
+                    attackRes.json(),
+                    gemRes.json()
+                ]);
+
+                // 缓存所有预测数据
+                cachedPredictions = {
+                    colorless: colorlessData,
+                    power: powerData,
+                    skill: skillData,
+                    attack: attackData,
+                    gem: gemData
+                };
+
+                // 显示当前选中类型的预测
+                displayPredictionByType(currentPredictionType, resultEl);
+
+            } catch (error) {
+                console.error('Error predicting:', error);
+                resultEl.innerHTML = `<div class="empty-state">⚠️ 预测数据加载失败</div>`;
+            }
+        }
+
+        function selectPredictionType(type) {
+            currentPredictionType = type;
+            
+            // 更新按钮高亮状态
+            const buttons = document.querySelectorAll('#predictionTypeButtons .reward-type-btn');
+            buttons.forEach(btn => {
+                if (btn.dataset.predictionType === type) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+
+            // 显示对应类型的预测
+            const resultEl = document.getElementById('predictionResult');
+            displayPredictionByType(type, resultEl);
+        }
+
+        function displayPredictionByType(type, resultEl) {
+            try {
+                const typeMap = {
+                    colorless: { data: cachedPredictions.colorless, label: '☁️ 无色药水' },
+                    power: { data: cachedPredictions.power, label: '💪 能力药水' },
+                    skill: { data: cachedPredictions.skill, label: '⚡ 技能药水' },
+                    attack: { data: cachedPredictions.attack, label: '⚔️ 攻击药水' },
+                    gem: { data: cachedPredictions.gem, label: '💎 未掘宝石' }
+                };
+
+                const typeInfo = typeMap[type];
+                if (!typeInfo || !typeInfo.data) {
+                    resultEl.innerHTML = `<div class="empty-state">暂无数据</div>`;
+                    return;
+                }
+
+                const data = typeInfo.data;
+                if (data.status !== 'ok') {
+                    resultEl.innerHTML = `<div class="empty-state">暂无 ${typeInfo.label} 预测结果</div>`;
+                    return;
+                }
+
+                // 处理不同的数据格式：药水预测使用predictedCards，宝石预测使用allCandidates
+                let cards = [];
+                if (type === 'gem') {
+                    // 宝石预测的格式
+                    cards = data.allCandidates || [];
+                } else {
+                    // 药水预测的格式
+                    cards = data.predictedCards || [];
+                }
+
+                if (cards.length === 0) {
+                    resultEl.innerHTML = `<div class="empty-state">暂无 ${typeInfo.label} 预测结果</div>`;
+                    return;
+                }
+
+                // 处理宝石预测的selectedCard显示
+                if (type === 'gem' && data.selectedCard) {
+                    let html = `
+                        <div style="margin-bottom: 20px;">
+
+                            <!-- 选中卡牌 -->
+                            <div style="margin-bottom: 20px; padding: 15px; background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%); border-radius: 4px;">
+                                <div style="font-weight: bold; color: #333; margin-bottom: 10px;">🎯 预测选择</div>
+                                <div style="background: white; padding: 12px; border-radius: 4px;">
+                                    <div style="font-weight: bold; color: #333; font-size: 14px; margin-bottom: 6px;">
+                                        ${data.selectedCard.name || '未知'}
+                                    </div>
+                                    <div style="font-size: 11px; color: #666; line-height: 1.4;">
+                                        <div>类型: ${data.selectedCard.cardType || '未知'}</div>
+                                        <div>费用: ${data.selectedCard.energyCost !== undefined ? data.selectedCard.energyCost : '未知'}</div>
+                                        <div>稀有: ${data.selectedCard.rarity || '未知'}</div>
+                                    </div>
+                                    ${data.selectedCard.isUpgraded ? `<div style="color: #10b981; font-size: 11px; margin-top: 4px;">✓ 已升级 (等级 ${data.selectedCard.upgradeLevel || 1})</div>` : ''}
+                                </div>
+                            </div>
+
+                            <!-- 所有候选卡牌 -->
+                            <div style="margin-top: 20px;">
+                                <div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">
+                                    📋 所有候选卡牌 (${cards.length}张)
+                                </div>
+                                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px;">
+                                    ${cards.map((card, index) => `
+                                        <div style="background: #f9f9f9; border: 2px solid ${card.isPreferred ? '#ffd700' : '#9ca3af'}; padding: 12px; border-radius: 4px; cursor: pointer; transition: all 0.3s; ${data.selectedIndex === index ? 'box-shadow: 0 0 8px #ffd700; background: #fffacd;' : ''}" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.1)'" onmouseout="this.style.transform=''; this.style.boxShadow='${data.selectedIndex === index ? '0 0 8px #ffd700' : ''}'">
+                                            <div style="font-weight: bold; color: #333; font-size: 13px; margin-bottom: 6px; word-break: break-word;">
+                                                ${index + 1}. ${card.name || '未知'}
+                                            </div>
+                                            <div style="font-size: 11px; color: #666; margin-bottom: 6px; line-height: 1.4;">
+                                                <div style="background: ${card.isPreferred ? '#ffd700' : '#9ca3af'}; color: ${card.isPreferred ? '#333' : 'white'}; padding: 2px 6px; border-radius: 2px; display: inline-block; margin-bottom: 4px;">${card.isPreferred ? '⭐ 优先' : '普通'}</div>
+                                                <div>类型: ${card.cardType || '未知'}</div>
+                                                <div>费用: ${card.energyCost !== undefined ? card.energyCost : '未知'}</div>
+                                                <div>稀有: ${card.rarity || '未知'}</div>
+                                            </div>
+                                            ${card.isUpgraded ? `<div style="color: #10b981; font-size: 11px;">✓ 已升级 (等级 ${card.upgradeLevel || 1})</div>` : ''}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    resultEl.innerHTML = html;
+                    return;
+                }
+                
+                // 处理药水预测的显示
+                let html = `
+                    <div style="margin-bottom: 20px;">
+                        <!-- 预测列表 -->
+                        <div style="margin-top: 20px;">
+                            <div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">
+                                🔮 预测结果 (${cards.length}张)
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px;">
+                                ${cards.map((card, index) => `
+                                    <div style="background: #f9f9f9; border: 2px solid ${getPredictionTypeColor(type)}; padding: 12px; border-radius: 4px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.1)'" onmouseout="this.style.transform=''; this.style.boxShadow=''">
+                                        <div style="font-weight: bold; color: #333; font-size: 13px; margin-bottom: 6px; word-break: break-word;">
+                                            ${index + 1}. ${card.name || '未知'}
+                                        </div>
+                                        <div style="font-size: 11px; color: #666; margin-bottom: 6px; line-height: 1.4;">
+                                            <div style="background: ${getPredictionTypeColor(type)}; color: white; padding: 2px 6px; border-radius: 2px; display: inline-block; margin-bottom: 4px;">${typeInfo.label}</div>
+                                            <div>类型: ${card.cardType || '未知'}</div>
+                                            <div>费用: ${card.energyCost !== undefined ? card.energyCost : '未知'}</div>
+                                            <div>稀有: ${card.rarity || '未知'}</div>
+                                        </div>
+                                        ${card.isUpgraded ? `<div style="color: #10b981; font-size: 11px;">✓ 已升级 (等级 ${card.upgradeLevel || 1})</div>` : ''}
+                                        <div style="background: white; padding: 6px; border-radius: 3px; font-size: 10px; color: #666; margin-top: 6px; line-height: 1.4; max-height: 40px; overflow: hidden;">
+                                            ${card.description || '无描述'}
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                resultEl.innerHTML = html;
+            } catch (error) {
+                console.error('Error displaying prediction:', error);
+                resultEl.innerHTML = `<div class="empty-state">⚠️ 预测数据显示出错</div>`;
+            }
+        }
+
+        function getPredictionTypeColor(type) {
+            switch (type) {
+                case 'colorless': return '#9ca3af';
+                case 'power': return '#8b5cf6';
+                case 'skill': return '#06b6d4';
+                case 'attack': return '#ef4444';
+                case 'gem': return '#ffd700';
+                case '无色药水': return '#9ca3af';
+                case '能力药水': return '#8b5cf6';
+                case '技能药水': return '#06b6d4';
+                case '攻击药水': return '#ef4444';
+                case '未掘宝石': return '#ffd700';
+                default: return '#667eea';
+            }
+        }
+
+        // ========== 卡牌操作功能 ==========
 
         async function moveCardToTop() {
             const cardName = document.getElementById('cardName').value.trim();
@@ -795,10 +1272,11 @@
                 const data = await response.json();
 
                 if (data.status === 'ok') {
-                    showMessage('cardMessage', `✓ ${data.message}`, 'success');
+                    showMessage('cardMessage', `✓ 卡牌 "${cardName}" 已移到牌堆顶部`, 'success');
                     clearCardForm();
+                    updatePlayerPiles();
                 } else {
-                    showMessage('cardMessage', `✗ ${data.message}`, 'error');
+                    showMessage('cardMessage', `✗ ${data.message || '移动失败'}`, 'error');
                 }
             } catch (error) {
                 showMessage('cardMessage', '操作失败，无法连接到服务器', 'error');
@@ -821,10 +1299,11 @@
                 const data = await response.json();
 
                 if (data.status === 'ok') {
-                    showMessage('cardMessage', `✓ ${data.message}`, 'success');
+                    showMessage('cardMessage', `✓ 卡牌 "${cardName}" 已移到牌堆底部`, 'success');
                     clearCardForm();
+                    updatePlayerPiles();
                 } else {
-                    showMessage('cardMessage', `✗ ${data.message}`, 'error');
+                    showMessage('cardMessage', `✗ ${data.message || '移动失败'}`, 'error');
                 }
             } catch (error) {
                 showMessage('cardMessage', '操作失败，无法连接到服务器', 'error');
@@ -843,10 +1322,11 @@
                 if (data.status === 'ok') {
                     updatePlayerPiles();
                 } else {
-                    console.error('Error moving card to top:', data.message);
+                    showMessage('cardMessage', `✗ 操作失败: ${data.message || '未知错误'}`, 'error');
                 }
             } catch (error) {
-                console.error('Error moving card to top:', error);
+                showMessage('cardMessage', '操作失败，无法连接到服务器', 'error');
+                console.error('Error moving specific card to top:', error);
             }
         }
 
@@ -861,221 +1341,16 @@
                 if (data.status === 'ok') {
                     updatePlayerPiles();
                 } else {
-                    console.error('Error moving card to bottom:', data.message);
+                    showMessage('cardMessage', `✗ 操作失败: ${data.message || '未知错误'}`, 'error');
                 }
             } catch (error) {
-                console.error('Error moving card to bottom:', error);
+                showMessage('cardMessage', '操作失败，无法连接到服务器', 'error');
+                console.error('Error moving specific card to bottom:', error);
             }
         }
 
         function clearCardForm() {
             document.getElementById('cardName').value = '';
-        }
-
-        // ========== 药水预测功能 ==========
-
-        async function updatePotionPredictions() {
-            const messageEl = document.getElementById('potionPredictionMessage');
-            const resultEl = document.getElementById('potionPredictionResult');
-
-            try {
-                // 并行获取所有药水预测
-                const [colorlessRes, powerRes, skillRes, attackRes] = await Promise.all([
-                    fetch(`${API_BASE}/api/v1/predict/potion/colorless`),
-                    fetch(`${API_BASE}/api/v1/predict/potion/power`),
-                    fetch(`${API_BASE}/api/v1/predict/potion/skill`),
-                    fetch(`${API_BASE}/api/v1/predict/potion/attack`)
-                ]);
-
-                const [colorlessData, powerData, skillData, attackData] = await Promise.all([
-                    colorlessRes.json(),
-                    powerRes.json(),
-                    skillRes.json(),
-                    attackRes.json()
-                ]);
-
-                // 检查是否有错误
-                const errors = [];
-                if (colorlessData.status !== 'ok') errors.push('Colorless');
-                if (powerData.status !== 'ok') errors.push('Power');
-                if (skillData.status !== 'ok') errors.push('Skill');
-                if (attackData.status !== 'ok') errors.push('Attack');
-
-                if (errors.length > 0) {
-                    showMessage('potionPredictionMessage', `✗ ${errors.join(', ')} 预测失败`, 'error');
-                    resultEl.innerHTML = '';
-                    return;
-                }
-
-                // 显示所有预测结果
-                displayAllPotionPredictions(colorlessData, powerData, skillData, attackData, resultEl);
-                messageEl.style.display = 'none'; // 隐藏消息，因为成功了
-
-            } catch (error) {
-                showMessage('potionPredictionMessage', '无法连接到服务器', 'error');
-                console.error('Error predicting potions:', error);
-                resultEl.innerHTML = '';
-            }
-        }
-
-        function displayAllPotionPredictions(colorlessData, powerData, skillData, attackData, resultEl) {
-            const predictions = [
-                { data: colorlessData, type: 'colorless', name: 'Colorless药水' },
-                { data: powerData, type: 'power', name: 'Power药水' },
-                { data: skillData, type: 'skill', name: 'Skill药水' },
-                { data: attackData, type: 'attack', name: 'Attack药水' }
-            ];
-
-            let html = '';
-
-            predictions.forEach(pred => {
-                html += `
-                    <div style="margin-bottom: 20px;">
-                        <div style="font-weight: bold; color: #667eea; margin-bottom: 10px; border-bottom: 2px solid #e0e0e0; padding-bottom: 5px;">
-                            ${pred.name} 预测结果：
-                        </div>
-                        <div style="display: grid; grid-template-columns: 1fr; gap: 8px;">
-                `;
-
-                pred.data.predictedCards.forEach((card, index) => {
-                    html += `
-                        <div style="background: #f9f9f9; border-left: 4px solid #667eea; padding: 10px; border-radius: 4px;">
-                            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 6px;">
-                                <div>
-                                    <div style="font-weight: bold; color: #333; font-size: 13px;">${index + 1}. ${card.name}</div>
-                                    <div style="color: #666; font-size: 11px; margin-top: 2px;">
-                                        ${card.cardType} | ${card.rarity} | 费用: ${card.energyCost}
-                                        ${card.isUpgraded ? ` | ✓ 升级Lv.${card.upgradeLevel}` : ''}
-                                    </div>
-                                </div>
-                            </div>
-                            <div style="background: white; padding: 6px; border-radius: 3px; font-size: 11px; color: #666; line-height: 1.4;">
-                                ${card.description || '无描述'}
-                            </div>
-                        </div>
-                    `;
-                });
-
-                html += `
-                        </div>
-                    </div>
-                `;
-            });
-
-            resultEl.innerHTML = html;
-        }
-
-        // ========== HiddenGem预测功能 ==========
-
-        async function updateHiddenGemPrediction() {
-            const messageEl = document.getElementById('hiddenGemMessage');
-            const resultEl = document.getElementById('hiddenGemResult');
-
-            try {
-                const response = await fetch(`${API_BASE}/api/v1/predict/card/hiddengem`);
-                const data = await response.json();
-
-                if (data.status === 'ok') {
-                    displayHiddenGemPredictionResult(data, resultEl);
-                    messageEl.style.display = 'none'; // 隐藏消息，因为成功了
-                } else {
-                    showMessage('hiddenGemMessage', `✗ ${data.message}`, 'error');
-                    resultEl.innerHTML = '';
-                }
-            } catch (error) {
-                showMessage('hiddenGemMessage', '无法连接到服务器', 'error');
-                console.error('Error predicting HiddenGem:', error);
-                resultEl.innerHTML = '';
-            }
-        }
-
-        function displayHiddenGemPredictionResult(data, resultEl) {
-            let html = `
-                <div style="margin-bottom: 20px;">
-                    <!-- 统计信息 -->
-                    <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px; border-radius: 4px; margin-bottom: 15px;">
-                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; font-size: 14px;">
-                            <div>
-                                <div style="opacity: 0.8;">总卡牌数</div>
-                                <div style="font-size: 20px; font-weight: bold;">${data.stats.totalDrawPileCards}</div>
-                            </div>
-                            <div>
-                                <div style="opacity: 0.8;">可选卡牌</div>
-                                <div style="font-size: 20px; font-weight: bold;">${data.stats.playableCandidates}</div>
-                            </div>
-                            <div>
-                                <div style="opacity: 0.8;">优先卡牌</div>
-                                <div style="font-size: 20px; font-weight: bold;">${data.stats.preferredCandidates}</div>
-                            </div>
-                            <div>
-                                <div style="opacity: 0.8;">选择范围</div>
-                                <div style="font-size: 20px; font-weight: bold;">${data.stats.selectedFromPreferred ? '优先卡牌' : '所有卡牌'}</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- 被选中的卡牌 -->
-                    ${data.selectedCard ? `
-                        <div style="background: #e8f5e9; border-left: 4px solid #10b981; padding: 15px; border-radius: 4px; margin-bottom: 15px;">
-                            <div style="color: #1b5e20; font-weight: bold; margin-bottom: 10px;">🎯 被选中的卡牌</div>
-                            <div style="background: white; padding: 12px; border-radius: 3px;">
-                                <div style="font-weight: bold; color: #333; font-size: 16px; margin-bottom: 8px;">
-                                    ${data.selectedCard.name}
-                                </div>
-                                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; font-size: 12px; color: #666; margin-bottom: 10px;">
-                                    <div>类型: <strong>${data.selectedCard.cardType}</strong></div>
-                                    <div>稀有度: <strong>${data.selectedCard.rarity}</strong></div>
-                                    <div>费用: <strong>${data.selectedCard.energyCost}</strong></div>
-                                    <div>位置: <strong>索引 ${data.selectedCard.index}</strong></div>
-                                </div>
-                                ${data.selectedCard.isUpgraded ? `<div style="color: #10b981; font-size: 12px;">✓ 已升级 (等级 ${data.selectedCard.upgradeLevel})</div>` : ''}
-                                <div style="background: #f5f5f5; padding: 8px; border-radius: 3px; font-size: 12px; color: #666; margin-top: 8px; line-height: 1.5;">
-                                    ${data.selectedCard.description || '无描述'}
-                                </div>
-                            </div>
-                        </div>
-                    ` : ''}
-
-                    <!-- 候选卡牌列表 -->
-                    <div style="margin-top: 20px;">
-                        <div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">
-                            📋 所有候选卡牌 (${data.allCandidates.length}张)
-                        </div>
-                        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px;">
-                            ${data.allCandidates.map((card, index) => `
-                                <div style="background: ${card.isPreferred ? '#fff3e0' : '#f9f9f9'}; border: 2px solid ${card.isPreferred ? '#ff9800' : '#e0e0e0'}; padding: 12px; border-radius: 4px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.1)'" onmouseout="this.style.transform=''; this.style.boxShadow=''">
-                                    <div style="font-weight: bold; color: #333; font-size: 13px; margin-bottom: 6px; word-break: break-word;">
-                                        ${card.name}
-                                    </div>
-                                    <div style="font-size: 11px; color: #666; margin-bottom: 6px; line-height: 1.4;">
-                                        <div>类型: ${card.cardType}</div>
-                                        <div>费用: ${card.energyCost}</div>
-                                        <div>稀有: ${card.rarity}</div>
-                                    </div>
-                                    ${card.isPreferred ? '<div style="background: #ff9800; color: white; padding: 2px 6px; border-radius: 2px; font-size: 10px; font-weight: bold; text-align: center;">优先</div>' : ''}
-                                </div>
-                            `).join('')}
-                        </div>
-                    </div>
-                </div>
-            `;
-
-            resultEl.innerHTML = html;
-        }
-
-        // ========== 工具函数 ==========
-
-        function showMessage(elementId, message, type) {
-            const element = document.getElementById(elementId);
-            element.textContent = message;
-            element.className = `message ${type}`;
-            element.style.display = 'block';
-
-            if (type === 'success' || type === 'info') {
-                setTimeout(() => {
-                    element.style.display = 'none';
-                }, 3000);
-            }
         }
     </script>
 </body>

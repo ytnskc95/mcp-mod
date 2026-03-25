@@ -6,7 +6,7 @@ public static class CardUtils
 {
     public static object MoveToTop(string cardName)
     {
-        var player = PlayerUtils.GetCurrentPlayer();
+        var player = PlayerUtils.GetCombatPlayer();
         if (player == null)
         {
             return new
@@ -42,7 +42,7 @@ public static class CardUtils
 
     public static object MoveToBottom(string cardName)
     {
-        var player = PlayerUtils.GetCurrentPlayer();
+        var player = PlayerUtils.GetCombatPlayer();
         if (player == null)
         {
             return new
@@ -83,7 +83,7 @@ public static class CardUtils
     /// <returns>操作结果</returns>
     public static object MoveToTopByIndex(int index)
     {
-        var player = PlayerUtils.GetCurrentPlayer();
+        var player = PlayerUtils.GetCombatPlayer();
         if (player == null)
         {
             return new
@@ -122,7 +122,7 @@ public static class CardUtils
     /// <returns>操作结果</returns>
     public static object MoveToBottomByIndex(int index)
     {
-        var player = PlayerUtils.GetCurrentPlayer();
+        var player = PlayerUtils.GetCombatPlayer();
         if (player == null)
         {
             return new

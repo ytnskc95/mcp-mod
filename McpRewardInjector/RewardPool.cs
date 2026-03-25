@@ -2,65 +2,171 @@
 
 namespace McpMod.McpRewardInjector;
 
+/// <summary>
+/// 管理战斗奖励和商店物品的奖励池
+/// 分别管理两种类型的奖励，可以独立控制是否启用
+/// </summary>
 public static class RewardPool
 {
-    private static readonly HashSet<string> _pool = new();
+    private static readonly HashSet<string> _combatRewards = new();
+    private static readonly HashSet<string> _shopRewards = new();
+    
+    /// <summary>
+    /// 控制是否在战斗中应用奖励修改
+    /// </summary>
+    public static bool IsCombatRewardEnabled { get; set; } = false;
+    
+    /// <summary>
+    /// 控制是否在商店中应用奖励修改
+    /// </summary>
+    public static bool IsShopRewardEnabled { get; set; } = false;
 
-    public static void Add(string cardTitle)
+    #region Combat Rewards
+
+    public static void AddCombatReward(string cardTitle)
     {
         if (!string.IsNullOrEmpty(cardTitle))
-            _pool.Add(cardTitle);
+            _combatRewards.Add(cardTitle);
     }
 
-    public static void Remove(string cardTitle)
+    public static void RemoveCombatReward(string cardTitle)
     {
-        _pool.Remove(cardTitle);
+        _combatRewards.Remove(cardTitle);
     }
+
+    public static IEnumerable<string> GetAllCombatRewards()
+    {
+        return _combatRewards.ToList();
+    }
+
+    public static bool HasAnyCombatRewards()
+    {
+        return _combatRewards.Count > 0;
+    }
+
+    public static void ClearCombatRewards()
+    {
+        _combatRewards.Clear();
+    }
+
+    #endregion
+
+    #region Shop Rewards
+
+    public static void AddShopReward(string cardTitle)
+    {
+        if (!string.IsNullOrEmpty(cardTitle))
+            _shopRewards.Add(cardTitle);
+    }
+
+    public static void RemoveShopReward(string cardTitle)
+    {
+        _shopRewards.Remove(cardTitle);
+    }
+
+    public static IEnumerable<string> GetAllShopRewards()
+    {
+        return _shopRewards.ToList();
+    }
+
+    public static bool HasAnyShopRewards()
+    {
+        return _shopRewards.Count > 0;
+    }
+
+    public static void ClearShopRewards()
+    {
+        _shopRewards.Clear();
+    }
+
+    #endregion
+
+    #region General Management
 
     public static void Clear()
     {
-        _pool.Clear();
+        _combatRewards.Clear();
+        _shopRewards.Clear();
     }
 
     public static IEnumerable<string> GetAll()
     {
-        return _pool.ToList();
+        return _combatRewards.Concat(_shopRewards).ToList();
     }
 
     public static bool HasAny()
     {
-        return _pool.Count > 0;
+        return _combatRewards.Count > 0 || _shopRewards.Count > 0;
     }
 
-    private static bool Matches(CardModel card)
+    #endregion
+
+    #region Matching
+
+    private static bool MatchesCombat(CardModel card)
     {
         var title = card.Title;
-        return _pool.Any(p => title.Contains(p, StringComparison.OrdinalIgnoreCase));
+        return _combatRewards.Any(p => title.Contains(p, StringComparison.OrdinalIgnoreCase));
     }
 
-    public static CardModel? ExtractMatch(IEnumerable<CardModel> cards)
+    private static bool MatchesShop(CardModel card)
+    {
+        var title = card.Title;
+        return _shopRewards.Any(p => title.Contains(p, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static CardModel? ExtractMatchForCombat(IEnumerable<CardModel> cards)
     {
         foreach (var card in cards)
-            if (Matches(card))
+            if (MatchesCombat(card))
             {
-                _pool.RemoveWhere(p => card.Title.Contains(p, StringComparison.OrdinalIgnoreCase));
+                _combatRewards.RemoveWhere(p => card.Title.Contains(p, StringComparison.OrdinalIgnoreCase));
                 return card;
             }
 
         return null;
     }
 
-    public static IEnumerable<CardModel> ExtractAllMatches(IEnumerable<CardModel> cards)
+    public static IEnumerable<CardModel> ExtractAllMatchesForCombat(IEnumerable<CardModel> cards)
     {
         var matchedCards = new List<CardModel>();
 
         foreach (var card in cards)
-            if (Matches(card))
+            if (MatchesCombat(card))
                 matchedCards.Add(card);
 
         foreach (var card in matchedCards)
-            _pool.RemoveWhere(p => card.Title.Contains(p, StringComparison.OrdinalIgnoreCase));
+            _combatRewards.RemoveWhere(p => card.Title.Contains(p, StringComparison.OrdinalIgnoreCase));
 
         return matchedCards;
     }
+
+    public static CardModel? ExtractMatchForShop(IEnumerable<CardModel> cards)
+    {
+        foreach (var card in cards)
+            if (MatchesShop(card))
+            {
+                _shopRewards.RemoveWhere(p => card.Title.Contains(p, StringComparison.OrdinalIgnoreCase));
+                return card;
+            }
+
+        return null;
+    }
+
+    public static IEnumerable<CardModel> ExtractAllMatchesForShop(IEnumerable<CardModel> cards)
+    {
+
+        var matchedCards = new List<CardModel>();
+
+        foreach (var card in cards)
+            if (MatchesShop(card))
+                matchedCards.Add(card);
+
+        foreach (var card in matchedCards)
+            _shopRewards.RemoveWhere(p => card.Title.Contains(p, StringComparison.OrdinalIgnoreCase));
+
+        return matchedCards;
+    }
+
+    #endregion
 }

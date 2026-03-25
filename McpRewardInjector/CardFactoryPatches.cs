@@ -8,7 +8,6 @@ using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
-using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Random;
 using MegaCrit.Sts2.Core.Runs;
 
@@ -57,14 +56,14 @@ public static class CardFactoryPatches
         return cardRarity;
     }
 
-    // 拦截 CreateForReward
+    // 拦截 CreateForReward，处理战斗奖励
     [HarmonyPatch(nameof(CardFactory.CreateForReward))]
     [HarmonyPatch("CreateForReward", typeof(Player), typeof(IEnumerable<CardModel>), typeof(CardCreationOptions))]
     [HarmonyPrefix]
     public static bool CreateForReward_Prefix(ref CardModel __result, Player player,
         IEnumerable<CardModel> blacklist, CardCreationOptions options)
     {
-        if (!RewardPool.HasAny()) return true;
+        if (!RewardPool.IsCombatRewardEnabled || !RewardPool.HasAnyCombatRewards()) return true;
 
         var blackList = blacklist.ToList();
         options = Hook.ModifyCardRewardCreationOptions(player.RunState, player, options);
@@ -90,7 +89,7 @@ public static class CardFactoryPatches
         }
 
         var itemList = items.ToList();
-        var matchedRewards = RewardPool.ExtractAllMatches(itemList).ToList();
+        var matchedRewards = RewardPool.ExtractAllMatchesForCombat(itemList).ToList();
         if (matchedRewards.Count > 0)
         {
             itemList = matchedRewards;
@@ -107,42 +106,13 @@ public static class CardFactoryPatches
         return false;
     }
 
-    [HarmonyPatch(nameof(CardFactory.GetForCombat))]
-    [HarmonyPrefix]
-    public static bool GetForCombat_Prefix(ref IEnumerable<CardModel> __result, Player player,
-        IEnumerable<CardModel> cards, int count, Rng rng)
-    {
-        if (!RewardPool.HasAny()) return true;
-
-        var options = CardFactory.FilterForCombat(cards).ToList();
-        options = FilterForPlayerCount(player.RunState, options).ToList();
-        var resultList = new List<CardModel>();
-        for (var i = 0; i < count; i++)
-        {
-            var itemList = options.ToList();
-            var matchedRewards = RewardPool.ExtractAllMatches(itemList).ToList();
-            if (matchedRewards.Count > 0)
-            {
-                itemList = matchedRewards;
-                McpMod.Logger.Info($"[GetForCombat_Prefix] {matchedRewards.Count} match.");
-            }
-
-            var canonicalCard = rng.NextItem(itemList)!;
-            var item = player.Creature.CombatState!.CreateCard(canonicalCard, player);
-            resultList.Add(item);
-        }
-
-        __result = resultList.ToList();
-        return false;
-    }
-
     [HarmonyPatch(nameof(CardFactory.CreateForMerchant))]
     [HarmonyPatch("CreateForMerchant", typeof(Player), typeof(IEnumerable<CardModel>), typeof(CardType))]
     [HarmonyPrefix]
     public static bool CreateForMerchant_CardType(ref CardCreationResult __result, Player player,
         IEnumerable<CardModel> options, CardType type)
     {
-        if (!RewardPool.HasAny()) return true;
+        if (!RewardPool.IsShopRewardEnabled || !RewardPool.HasAnyShopRewards()) return true;
 
         if (player.Character is Deprived)
             throw new InvalidOperationException(
@@ -164,7 +134,7 @@ public static class CardFactoryPatches
         }
 
         var itemList = list;
-        var matchedRewards = RewardPool.ExtractAllMatches(itemList).ToList();
+        var matchedRewards = RewardPool.ExtractAllMatchesForShop(itemList).ToList();
         if (matchedRewards.Count > 0)
         {
             itemList = matchedRewards;
@@ -184,7 +154,7 @@ public static class CardFactoryPatches
     public static bool CreateForMerchant_CardRarity(ref CardCreationResult __result, Player player,
         IEnumerable<CardModel> options, CardRarity rarity)
     {
-        if (!RewardPool.HasAny()) return true;
+        if (!RewardPool.IsShopRewardEnabled || !RewardPool.HasAnyShopRewards()) return true;
 
         options = Hook.ModifyMerchantCardPool(player.RunState, player, options);
         options = options.Where(c => c.Rarity != CardRarity.Basic);
@@ -194,7 +164,7 @@ public static class CardFactoryPatches
         var items = source.Where(c => c.Rarity == modifiedRarity);
         
         var itemList = items.ToList();
-        var matchedRewards = RewardPool.ExtractAllMatches(itemList).ToList();
+        var matchedRewards = RewardPool.ExtractAllMatchesForShop(itemList).ToList();
         if (matchedRewards.Count > 0)
         {
             itemList = matchedRewards;
@@ -230,16 +200,3 @@ public static class CardFactoryPatches
     }
 }
 
-// bugfix
-[HarmonyPatch(typeof(EventSynchronizer))]
-public class EventSynchronizerPatch
-{
-    [HarmonyPatch(nameof(EventSynchronizer.BeginEvent))]
-    [HarmonyPrefix]
-    public static void BeginEvent_Prefix(EventModel canonicalEvent, bool isPrefinished = false,
-        Action<EventModel>? debugOnStart = null)
-    {
-        McpMod.Logger.Info("Beginning event: clear Reward pool");
-        RewardPool.Clear();
-    }
-}

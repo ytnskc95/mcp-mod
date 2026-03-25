@@ -15,7 +15,8 @@ public static class RewardRoutes
     public static void Initialize()
     {
         RegisterQueryRoutes();
-        RegisterModifyRoutes();
+        RegisterCombatRewardRoutes();
+        RegisterShopRewardRoutes();
         RegisterManagementRoutes();
 
         _ = new RewardModel(); // 预先加载RewardModel类型，避免首次使用时的反射性能问题
@@ -44,12 +45,12 @@ public static class RewardRoutes
     }
 
     /// <summary>
-    /// 注册修改奖励的API端点
+    /// 注册战斗奖励相关的API端点
     /// </summary>
-    private static void RegisterModifyRoutes()
+    private static void RegisterCombatRewardRoutes()
     {
-        // POST /api/v1/reward/add - 添加单个奖励
-        ApiRouter.Register("POST", "api/v1/reward/add", context =>
+        // POST /api/v1/reward/combat/add - 添加单个战斗奖励
+        ApiRouter.Register("POST", "api/v1/reward/combat/add", context =>
         {
             var reward = ParseRequestBody<RewardModel>(context);
             if (reward == null)
@@ -62,13 +63,13 @@ public static class RewardRoutes
                 return Task.CompletedTask;
             }
 
-            var result = RewardUtils.SubmitReward(reward);
+            var result = RewardUtils.SubmitCombatReward(reward);
             McpMod.WriteJsonResponse(context.Response, result);
             return Task.CompletedTask;
         });
 
-        // POST /api/v1/reward/add_batch - 批量添加奖励
-        ApiRouter.Register("POST", "api/v1/reward/add_batch", context =>
+        // POST /api/v1/reward/combat/add_batch - 批量添加战斗奖励
+        ApiRouter.Register("POST", "api/v1/reward/combat/add_batch", context =>
         {
             var rewards = ParseRequestBody<RewardModel[]>(context);
             if (rewards == null || rewards.Length == 0)
@@ -81,13 +82,13 @@ public static class RewardRoutes
                 return Task.CompletedTask;
             }
 
-            var result = RewardUtils.SubmitRewards(rewards);
+            var result = RewardUtils.SubmitCombatRewards(rewards);
             McpMod.WriteJsonResponse(context.Response, result);
             return Task.CompletedTask;
         });
 
-        // POST /api/v1/reward/remove - 移除单个奖励
-        ApiRouter.Register("POST", "api/v1/reward/remove", context =>
+        // POST /api/v1/reward/combat/remove - 移除单个战斗奖励
+        ApiRouter.Register("POST", "api/v1/reward/combat/remove", context =>
         {
             var reward = ParseRequestBody<RewardModel>(context);
             if (reward == null)
@@ -100,7 +101,102 @@ public static class RewardRoutes
                 return Task.CompletedTask;
             }
 
-            var result = RewardUtils.RemoveReward(reward);
+            var result = RewardUtils.RemoveCombatReward(reward);
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+
+        // DELETE /api/v1/reward/combat/clear - 清空战斗奖励池
+        ApiRouter.Register("DELETE", "api/v1/reward/combat/clear", context =>
+        {
+            var result = RewardUtils.ClearCombatRewards();
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+
+        // POST /api/v1/reward/combat/clear - 清空战斗奖励池（POST也支持）
+        ApiRouter.Register("POST", "api/v1/reward/combat/clear", context =>
+        {
+            var result = RewardUtils.ClearCombatRewards();
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// 注册商店奖励相关的API端点
+    /// </summary>
+    private static void RegisterShopRewardRoutes()
+    {
+        // POST /api/v1/reward/shop/add - 添加单个商店奖励
+        ApiRouter.Register("POST", "api/v1/reward/shop/add", context =>
+        {
+            var reward = ParseRequestBody<RewardModel>(context);
+            if (reward == null)
+            {
+                McpMod.WriteJsonResponse(context.Response, new
+                {
+                    status = "error",
+                    message = "Invalid request body"
+                });
+                return Task.CompletedTask;
+            }
+
+            var result = RewardUtils.SubmitShopReward(reward);
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+
+        // POST /api/v1/reward/shop/add_batch - 批量添加商店奖励
+        ApiRouter.Register("POST", "api/v1/reward/shop/add_batch", context =>
+        {
+            var rewards = ParseRequestBody<RewardModel[]>(context);
+            if (rewards == null || rewards.Length == 0)
+            {
+                McpMod.WriteJsonResponse(context.Response, new
+                {
+                    status = "error",
+                    message = "Invalid request body or empty rewards array"
+                });
+                return Task.CompletedTask;
+            }
+
+            var result = RewardUtils.SubmitShopRewards(rewards);
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+
+        // POST /api/v1/reward/shop/remove - 移除单个商店奖励
+        ApiRouter.Register("POST", "api/v1/reward/shop/remove", context =>
+        {
+            var reward = ParseRequestBody<RewardModel>(context);
+            if (reward == null)
+            {
+                McpMod.WriteJsonResponse(context.Response, new
+                {
+                    status = "error",
+                    message = "Invalid request body"
+                });
+                return Task.CompletedTask;
+            }
+
+            var result = RewardUtils.RemoveShopReward(reward);
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+
+        // DELETE /api/v1/reward/shop/clear - 清空商店奖励池
+        ApiRouter.Register("DELETE", "api/v1/reward/shop/clear", context =>
+        {
+            var result = RewardUtils.ClearShopRewards();
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+
+        // POST /api/v1/reward/shop/clear - 清空商店奖励池（POST也支持）
+        ApiRouter.Register("POST", "api/v1/reward/shop/clear", context =>
+        {
+            var result = RewardUtils.ClearShopRewards();
             McpMod.WriteJsonResponse(context.Response, result);
             return Task.CompletedTask;
         });
@@ -111,7 +207,7 @@ public static class RewardRoutes
     /// </summary>
     private static void RegisterManagementRoutes()
     {
-        // DELETE /api/v1/reward/clear - 清空奖励池
+        // DELETE /api/v1/reward/clear - 清空所有奖励池
         ApiRouter.Register("DELETE", "api/v1/reward/clear", context =>
         {
             var result = RewardUtils.ClearAllRewards();
@@ -119,7 +215,7 @@ public static class RewardRoutes
             return Task.CompletedTask;
         });
 
-        // POST /api/v1/reward/clear - 清空奖励池（POST也支持，便于某些客户端）
+        // POST /api/v1/reward/clear - 清空所有奖励池（POST也支持，便于某些客户端）
         ApiRouter.Register("POST", "api/v1/reward/clear", context =>
         {
             var result = RewardUtils.ClearAllRewards();

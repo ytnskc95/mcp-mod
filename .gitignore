@@ -5,3 +5,7 @@
 # C# UID files (Rider/IDE metadata)
 *.cs.uid
 
+# IDE configuration folders
+.idea/
+*.sln.DotSettings.user
+

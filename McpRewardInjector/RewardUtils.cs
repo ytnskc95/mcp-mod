@@ -12,6 +12,7 @@ public static class RewardUtils
     {
         var combatRewards = RewardPool.GetAllCombatRewards().ToArray();
         var shopRewards = RewardPool.GetAllShopRewards().ToArray();
+        var shopRelicRewards = RewardPool.GetAllShopRelicRewards().ToArray();
         return new
         {
             status = "ok",
@@ -25,7 +26,12 @@ public static class RewardUtils
                 count = shopRewards.Length,
                 rewards = shopRewards
             },
-            total = combatRewards.Length + shopRewards.Length
+            shop_relic = new
+            {
+                count = shopRelicRewards.Length,
+                rewards = shopRelicRewards
+            },
+            total = combatRewards.Length + shopRewards.Length + shopRelicRewards.Length
         };
     }
 
@@ -170,6 +176,76 @@ public static class RewardUtils
     }
 
     /// <summary>
+    /// 添加单个商店遗物奖励到奖励池
+    /// </summary>
+    public static object SubmitShopRelicReward(RewardModel reward)
+    {
+        if (string.IsNullOrWhiteSpace(reward.Name))
+        {
+            return new
+            {
+                status = "error",
+                message = "Reward name cannot be empty"
+            };
+        }
+
+        RewardPool.AddShopRelicReward(reward.Name);
+        McpMod.Logger.Info($"Shop relic reward '{reward.Name}' added to pool via API.");
+
+        return new
+        {
+            status = "ok",
+            message = $"Shop relic reward '{reward.Name}' successfully added",
+            name = reward.Name,
+            type = "shop_relic"
+        };
+    }
+
+    /// <summary>
+    /// 批量添加商店遗物奖励到奖励池
+    /// </summary>
+    public static object SubmitShopRelicRewards(RewardModel[] rewards)
+    {
+        if (rewards.Length == 0)
+        {
+            return new
+            {
+                status = "error",
+                message = "Rewards array cannot be empty"
+            };
+        }
+
+        var addedRewards = new List<string>();
+        var failedRewards = new List<string>();
+
+        foreach (var reward in rewards)
+        {
+            if (string.IsNullOrWhiteSpace(reward.Name))
+            {
+                failedRewards.Add("(empty)");
+                continue;
+            }
+
+            RewardPool.AddShopRelicReward(reward.Name);
+            addedRewards.Add(reward.Name);
+        }
+
+        if (addedRewards.Count > 0)
+        {
+            McpMod.Logger.Info($"Added {addedRewards.Count} shop relic reward(s) to pool: {string.Join(", ", addedRewards)}");
+        }
+
+        return new
+        {
+            status = addedRewards.Count > 0 ? "ok" : "error",
+            type = "shop_relic",
+            added = addedRewards,
+            failed = failedRewards,
+            total_added = addedRewards.Count
+        };
+    }
+
+    /// <summary>
     /// 从战斗奖励池中移除指定的奖励
     /// </summary>
     public static object RemoveCombatReward(RewardModel reward)
@@ -220,14 +296,40 @@ public static class RewardUtils
     }
 
     /// <summary>
+    /// 从商店遗物奖励池中移除指定的奖励
+    /// </summary>
+    public static object RemoveShopRelicReward(RewardModel reward)
+    {
+        if (string.IsNullOrWhiteSpace(reward.Name))
+        {
+            return new
+            {
+                status = "error",
+                message = "Reward name cannot be empty"
+            };
+        }
+
+        RewardPool.RemoveShopRelicReward(reward.Name);
+        McpMod.Logger.Info($"Shop relic reward '{reward.Name}' removed from pool via API.");
+
+        return new
+        {
+            status = "ok",
+            message = $"Shop relic reward '{reward.Name}' removed",
+            type = "shop_relic"
+        };
+    }
+
+    /// <summary>
     /// 清空所有奖励池中的奖励
     /// </summary>
     public static object ClearAllRewards()
     {
         var combatCount = RewardPool.GetAllCombatRewards().Count();
         var shopCount = RewardPool.GetAllShopRewards().Count();
+        var shopRelicCount = RewardPool.GetAllShopRelicRewards().Count();
         RewardPool.Clear();
-        McpMod.Logger.Info($"Reward pool cleared via API. ({combatCount} combat + {shopCount} shop = {combatCount + shopCount} total reward(s) removed)");
+        McpMod.Logger.Info($"Reward pool cleared via API. ({combatCount} combat + {shopCount} shop + {shopRelicCount} shop_relic = {combatCount + shopCount + shopRelicCount} total reward(s) removed)");
 
         return new
         {
@@ -235,7 +337,8 @@ public static class RewardUtils
             message = "All reward pools cleared",
             combat_cleared = combatCount,
             shop_cleared = shopCount,
-            total_cleared = combatCount + shopCount
+            shop_relic_cleared = shopRelicCount,
+            total_cleared = combatCount + shopCount + shopRelicCount
         };
     }
 
@@ -276,12 +379,31 @@ public static class RewardUtils
     }
 
     /// <summary>
+    /// 清空商店遗物奖励池
+    /// </summary>
+    public static object ClearShopRelicRewards()
+    {
+        var count = RewardPool.GetAllShopRelicRewards().Count();
+        RewardPool.ClearShopRelicRewards();
+        McpMod.Logger.Info($"Shop relic reward pool cleared via API. ({count} reward(s) removed)");
+
+        return new
+        {
+            status = "ok",
+            message = "Shop relic reward pool cleared",
+            type = "shop_relic",
+            cleared_count = count
+        };
+    }
+
+    /// <summary>
     /// 获取奖励池状态
     /// </summary>
     public static object GetPoolStatus()
     {
         var combatRewards = RewardPool.GetAllCombatRewards().ToArray();
         var shopRewards = RewardPool.GetAllShopRewards().ToArray();
+        var shopRelicRewards = RewardPool.GetAllShopRelicRewards().ToArray();
         return new
         {
             status = "ok",
@@ -297,9 +419,15 @@ public static class RewardUtils
                 has_rewards = RewardPool.HasAnyShopRewards(),
                 rewards = shopRewards
             },
+            shop_relic = new
+            {
+                count = shopRelicRewards.Length,
+                has_rewards = RewardPool.HasAnyShopRelicRewards(),
+                rewards = shopRelicRewards
+            },
             total = new
             {
-                count = combatRewards.Length + shopRewards.Length,
+                count = combatRewards.Length + shopRewards.Length + shopRelicRewards.Length,
                 has_rewards = RewardPool.HasAny()
             }
         };
@@ -312,7 +440,7 @@ public static class RewardUtils
 public class RewardModel
 {
     /// <summary>
-    /// 奖励卡牌的名称
+    /// 奖励名称
     /// </summary>
     public string Name { get; init; } = "";
 
@@ -322,9 +450,7 @@ public class RewardModel
     public string? Description { get; init; }
 
     /// <summary>
-    /// 奖励类型（combat 或 shop）
+    /// 奖励类型（combat / shop / shop_relic）
     /// </summary>
     public string Type { get; init; } = "combat";
 }
-
-

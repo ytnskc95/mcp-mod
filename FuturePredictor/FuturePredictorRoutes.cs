@@ -12,6 +12,7 @@ public static class FuturePredictorRoutes
     {
         RegisterPotionPredictorRoutes();
         RegisterCardPredictorRoutes();
+        RegisterEventPredictorRoutes();
     }
 
     /// <summary>
@@ -75,6 +76,23 @@ public static class FuturePredictorRoutes
             var player = PlayerUtils.GetCombatPlayer();
             var result = player != null 
                 ? HiddenGemPredictor.PredictHiddenGem(player)
+                : new { status = "error", message = "Player not found" };
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// 注册事件卡牌预测API路由
+    /// </summary>
+    private static void RegisterEventPredictorRoutes()
+    {
+        // 预测当前事件每个选项中可能给出的卡牌
+        ApiRouter.Register("GET", "api/v1/predict/event/cards", context =>
+        {
+            var player = PlayerUtils.GetCurrentPlayer();
+            var result = player != null
+                ? EventCardPredictor.PredictCurrentEventOptions(player)
                 : new { status = "error", message = "Player not found" };
             McpMod.WriteJsonResponse(context.Response, result);
             return Task.CompletedTask;

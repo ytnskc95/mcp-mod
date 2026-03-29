@@ -13,6 +13,7 @@ public static class FuturePredictorRoutes
         RegisterPotionPredictorRoutes();
         RegisterCardPredictorRoutes();
         RegisterEventPredictorRoutes();
+        RegisterAncientPredictorRoutes();
     }
 
     /// <summary>
@@ -93,6 +94,40 @@ public static class FuturePredictorRoutes
             var player = PlayerUtils.GetCurrentPlayer();
             var result = player != null
                 ? EventCardPredictor.PredictCurrentEventOptions(player)
+                : new { status = "error", message = "Player not found" };
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// 注册先古之民预测API路由
+    /// </summary>
+    private static void RegisterAncientPredictorRoutes()
+    {
+        // GET /api/v1/predict/ancient/all - 预测所有幕（Act1起）的先古及其3个选项
+        ApiRouter.Register("GET", "api/v1/predict/ancient/all", context =>
+        {
+            var player = PlayerUtils.GetCurrentPlayer();
+            var result = player != null
+                ? AncientPredictor.PredictAllAncients(player)
+                : new { status = "error", message = "Player not found" };
+            McpMod.WriteJsonResponse(context.Response, result);
+            return Task.CompletedTask;
+        });
+
+        // GET /api/v1/predict/ancient/act?index=1 - 预测指定幕的先古及其3个选项
+        ApiRouter.Register("GET", "api/v1/predict/ancient/act", context =>
+        {
+            var indexStr = context.Request.QueryString["index"] ?? "";
+            if (!int.TryParse(indexStr, out var actIndex))
+            {
+                McpMod.WriteJsonResponse(context.Response, new { status = "error", message = "Missing or invalid 'index' query param" });
+                return Task.CompletedTask;
+            }
+            var player = PlayerUtils.GetCurrentPlayer();
+            var result = player != null
+                ? AncientPredictor.PredictAncientForAct(player, actIndex)
                 : new { status = "error", message = "Player not found" };
             McpMod.WriteJsonResponse(context.Response, result);
             return Task.CompletedTask;

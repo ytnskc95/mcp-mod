@@ -1,10 +1,13 @@
-﻿using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.Events;
+﻿using System.Reflection;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Entities.Potions;
+using MegaCrit.Sts2.Core.Events;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Events;
 using MegaCrit.Sts2.Core.Odds;
 using MegaCrit.Sts2.Core.Random;
 using MegaCrit.Sts2.Core.Runs;
@@ -12,16 +15,13 @@ using MegaCrit.Sts2.Core.Runs;
 namespace McpMod.FuturePredictor;
 
 /// <summary>
-/// 事件选项卡牌奖励预测器：
-/// - 读取当前事件每个选项的 HoverTip
-/// - 对「明确给出具体卡牌」的选项返回精确结果
-/// - 对「可推导为卡池抽取」的选项，使用独立 RNG + 独立 Odds 副本模拟
-///   （避免污染游戏原始 RNG / Odds）
+/// 事件卡牌预测（源码级外部模拟）：
+/// - 不依赖 CardHoverTip 获取卡牌
+/// - 按事件源码中的“点击后生成卡牌”逻辑，使用独立 RNG/Odds 进行模拟
+/// - 避免污染真实游戏 RNG 与 Odds
 /// </summary>
 public static class EventCardPredictor
 {
-    private sealed record TipCardSpec(string Name, CardCreationOptions? Options, bool IsUpgradeForced, int Count);
-
     public static object PredictCurrentEventOptions(Player player)
     {
         try
@@ -29,11 +29,7 @@ public static class EventCardPredictor
             var localEvent = RunManager.Instance.EventSynchronizer.GetLocalEvent();
             if (localEvent == null)
             {
-                return new
-                {
-                    status = "error",
-                    message = "No active local event"
-                };
+                return new { status = "error", message = "No active local event" };
             }
 
             var options = localEvent.CurrentOptions;
@@ -42,44 +38,13 @@ public static class EventCardPredictor
             for (var optionIndex = 0; optionIndex < options.Count; optionIndex++)
             {
                 var option = options[optionIndex];
-                var specs = ExtractCardSpecs(option, player);
-
-                var predictedCards = new List<object>();
-                foreach (var spec in specs)
-                {
-                    if (spec.Options == null)
-                    {
-                        predictedCards.Add(new
-                        {
-                            source = "hover_tip",
-                            predicted = new
-                            {
-                                name = spec.Name,
-                                exact = true,
-                                note = "exact card from hover tip"
-                            }
-                        });
-                        continue;
-                    }
-
-                    var simRng = BuildDetachedRewardsRng(player, localEvent, optionIndex, spec.Name.GetHashCode());
-                    var simCardRarityOdds = CloneCardRarityOdds(player, simRng);
-                    var preview = PredictFromOptions(player, simCardRarityOdds, simRng, spec.Options, spec.IsUpgradeForced, spec.Count);
-
-                    predictedCards.Add(new
-                    {
-                        source = "simulated",
-                        predicted = preview
-                    });
-                }
-
+                var predicted = PredictForOption(player, localEvent, option, optionIndex);
                 result.Add(new
                 {
                     optionIndex,
                     textKey = option.TextKey,
                     title = option.Title.GetRawText(),
-                    cardHintCount = specs.Count,
-                    predictedCards
+                    prediction = predicted
                 });
             }
 
@@ -87,6 +52,7 @@ public static class EventCardPredictor
             {
                 status = "ok",
                 eventId = localEvent.Id.ToString(),
+                eventType = localEvent.GetType().Name,
                 optionCount = options.Count,
                 options = result
             };
@@ -96,73 +62,243 @@ public static class EventCardPredictor
             return new
             {
                 status = "error",
-                message = $"Failed to predict event options: {ex.Message}"
+                message = $"Failed to predict event cards: {ex.Message}"
             };
         }
     }
 
-    private static List<TipCardSpec> ExtractCardSpecs(EventOption option, Player player)
+    private static object PredictForOption(Player player, EventModel ev, EventOption option, int optionIndex)
     {
-        var list = new List<TipCardSpec>();
-        if (option.HoverTips == null)
-            return list;
+        // 按事件类型分发（源码级）
+        if (ev is BrainLeech)
+            return PredictBrainLeech(player, ev, option, optionIndex);
 
-        foreach (var tip in option.HoverTips)
+        if (ev is TheFutureOfPotions)
+            return PredictFutureOfPotions(player, (TheFutureOfPotions)ev, option, optionIndex);
+
+        if (ev is ColorfulPhilosophers)
+            return PredictColorfulPhilosophers(player, ev, option, optionIndex);
+
+        if (ev is Trial)
+            return PredictTrial(player, ev, option, optionIndex);
+
+        return new
         {
-            if (tip is not CardHoverTip cardTip || cardTip.Card == null)
-                continue;
-
-            var card = cardTip.Card;
-
-            // 若 HoverTip 已经给出具体卡牌，则视为精确
-            if (card.CanonicalInstance != null)
-            {
-                list.Add(new TipCardSpec(card.Title, null, card.IsUpgraded, 1));
-                continue;
-            }
-
-            // 尝试从该卡池构建一份「非战斗默认卡牌生成」配置进行模拟
-            var pool = card.Pool;
-            var options = CardCreationOptions.ForNonCombatWithDefaultOdds(new[] { pool });
-            list.Add(new TipCardSpec(card.Title, options, card.IsUpgraded, 3));
-        }
-
-        // 去重（按名称）
-        return list
-            .GroupBy(x => x.Name)
-            .Select(g => g.First())
-            .ToList();
+            status = "unsupported",
+            message = "Current event is not yet implemented for source-level card simulation"
+        };
     }
 
-    private static object PredictFromOptions(
-        Player player,
-        CardRarityOdds cardRarityOdds,
-        Rng detachedRewardsRng,
-        CardCreationOptions options,
-        bool forceUpgrade,
-        int cardCount)
+    // ------------------------
+    // BrainLeech
+    // ------------------------
+    private static object PredictBrainLeech(Player player, EventModel ev, EventOption option, int optionIndex)
     {
-        var generated = CreateForRewardDetached(player, cardRarityOdds, detachedRewardsRng, cardCount, CloneOptions(options)).ToList();
-
-        if (forceUpgrade)
+        // SHARE_KNOWLEDGE: CreateForReward(... FromCardChoiceCount, character pool default odds) -> 5选1
+        if (option.TextKey.Contains("SHARE_KNOWLEDGE", StringComparison.OrdinalIgnoreCase))
         {
-            foreach (var c in generated)
+            var count = ev.DynamicVars["FromCardChoiceCount"].IntValue;
+            var options = CardCreationOptions.ForNonCombatWithDefaultOdds(new[] { player.Character.CardPool });
+
+            var bundle = SimulateSingleBundle(player, ev, optionIndex, options, count, "BrainLeech:ShareKnowledge");
+            return new
             {
-                if (c.IsUpgradable && !c.IsUpgraded)
-                    CardCmd.Upgrade(c);
-            }
+                status = "ok",
+                mode = "grid_select_candidates",
+                selectCount = 1,
+                cards = bundle
+            };
         }
 
-        return generated.Select(c => new
+        // RIP: 每次给1个 CardReward(3张，colorless，default odds)，循环 RewardCount 次
+        if (option.TextKey.Contains("RIP", StringComparison.OrdinalIgnoreCase))
         {
-            name = c.Title,
-            id = c.Id.ToString(),
-            rarity = c.Rarity.ToString(),
-            cardType = c.Type.ToString(),
-            isUpgraded = c.IsUpgraded,
-            upgradeLevel = c.CurrentUpgradeLevel,
-            description = c.Description.GetRawText()
-        }).ToList();
+            var rewardCount = ev.DynamicVars["RewardCount"].IntValue;
+            var cardCount = 3;
+            var options = CardCreationOptions.ForNonCombatWithDefaultOdds(new[] { ModelDb.CardPool<MegaCrit.Sts2.Core.Models.CardPools.ColorlessCardPool>() });
+
+            var bundles = SimulateBundles(player, ev, optionIndex, options, rewardCount, cardCount, "BrainLeech:Rip");
+            return new
+            {
+                status = "ok",
+                mode = "card_reward",
+                rewardCount,
+                cardCountPerReward = cardCount,
+                rewards = bundles
+            };
+        }
+
+        return new { status = "ok", mode = "no_card_reward" };
+    }
+
+    // ------------------------
+    // TheFutureOfPotions
+    // ------------------------
+    private static object PredictFutureOfPotions(Player player, TheFutureOfPotions ev, EventOption option, int optionIndex)
+    {
+        // INITIAL 里每个可点选项都是 POTION 交易，核心是：
+        // rarity 由 potion 决定；type 来自事件内部 _cardTypes[potion]；给 1 个 CardReward(3张) 并全部升级
+        if (!option.TextKey.Contains("POTION", StringComparison.OrdinalIgnoreCase))
+            return new { status = "ok", mode = "no_card_reward" };
+
+        var potion = ExtractPotionFromOption(option);
+        if (potion == null)
+            return new { status = "error", message = "Cannot resolve potion for this option" };
+
+        var mappedType = GetFutureOfPotionsMappedType(ev, potion);
+        if (mappedType == null)
+            return new { status = "error", message = "Cannot resolve mapped card type for potion" };
+
+        var targetRarity = potion.Rarity switch
+        {
+            PotionRarity.Rare or PotionRarity.Event => CardRarity.Rare,
+            PotionRarity.Uncommon => CardRarity.Uncommon,
+            PotionRarity.Common or PotionRarity.Token => CardRarity.Common,
+            _ => CardRarity.Common
+        };
+
+        var options = CardCreationOptions
+            .ForNonCombatWithUniformOdds(new[] { player.Character.CardPool }, c => c.Rarity == targetRarity && c.Type == mappedType.Value)
+            .WithFlags(CardCreationFlags.NoRarityModification);
+
+        var cards = SimulateSingleBundle(player, ev, optionIndex, options, 3, "TheFutureOfPotions:Trade", forceUpgradeAll: true);
+        return new
+        {
+            status = "ok",
+            mode = "card_reward",
+            potion = potion.Title.GetRawText(),
+            potionRarity = potion.Rarity.ToString(),
+            targetRarity = targetRarity.ToString(),
+            targetType = mappedType.Value.ToString(),
+            reward = cards
+        };
+    }
+
+    // ------------------------
+    // ColorfulPhilosophers
+    // ------------------------
+    private static object PredictColorfulPhilosophers(Player player, EventModel ev, EventOption option, int optionIndex)
+    {
+        // 每个选项对应一个异色卡池；点击后给 3 组卡牌奖励：
+        // common / uncommon / rare，每组 base.DynamicVars.Cards 张
+        var suffix = option.TextKey.Split('.').LastOrDefault() ?? "";
+        var pool = ModelDb.AllCharacterCardPools.FirstOrDefault(p =>
+            string.Equals(p.EnergyColorName.ToUpperInvariant(), suffix, StringComparison.OrdinalIgnoreCase));
+
+        if (pool == null)
+            return new { status = "ok", mode = "no_card_reward" };
+
+        var perRewardCount = ev.DynamicVars.Cards.IntValue;
+
+        var commonOpts = new CardCreationOptions(new[] { pool }, CardCreationSource.Other, CardRarityOddsType.Uniform,
+                c => c.Rarity == CardRarity.Common)
+            .WithFlags(CardCreationFlags.NoRarityModification | CardCreationFlags.NoUpgradeRoll);
+
+        var uncommonOpts = new CardCreationOptions(new[] { pool }, CardCreationSource.Other, CardRarityOddsType.Uniform,
+                c => c.Rarity == CardRarity.Uncommon)
+            .WithFlags(CardCreationFlags.NoRarityModification | CardCreationFlags.NoUpgradeRoll);
+
+        var rareOpts = new CardCreationOptions(new[] { pool }, CardCreationSource.Other, CardRarityOddsType.Uniform,
+                c => c.Rarity == CardRarity.Rare)
+            .WithFlags(CardCreationFlags.NoRarityModification | CardCreationFlags.NoUpgradeRoll);
+
+        // 每个选项独立模拟时，按真实执行顺序连续滚动同一套 detached rng/odds
+        var rewardsRng = BuildDetachedRewardsRng(player, ev, optionIndex, "ColorfulPhilosophers".GetHashCode());
+        var cardRarityOdds = CloneCardRarityOdds(player, rewardsRng);
+
+        var common = CreateForRewardDetached(player, cardRarityOdds, rewardsRng, perRewardCount, CloneOptions(commonOpts))
+            .Select(ToCardDto).ToList();
+        var uncommon = CreateForRewardDetached(player, cardRarityOdds, rewardsRng, perRewardCount, CloneOptions(uncommonOpts))
+            .Select(ToCardDto).ToList();
+        var rare = CreateForRewardDetached(player, cardRarityOdds, rewardsRng, perRewardCount, CloneOptions(rareOpts))
+            .Select(ToCardDto).ToList();
+
+        return new
+        {
+            status = "ok",
+            mode = "multi_card_reward",
+            pool = pool.Id.ToString(),
+            perRewardCount,
+            rewards = new
+            {
+                common,
+                uncommon,
+                rare
+            }
+        };
+    }
+
+    // ------------------------
+    // Trial
+    // ------------------------
+    private static object PredictTrial(Player player, EventModel ev, EventOption option, int optionIndex)
+    {
+        // 只有 NONDESCRIPT_GUILTY 分支会给 2 个默认卡牌奖励（每个3张）
+        if (!option.TextKey.Contains("NONDESCRIPT.options.GUILTY", StringComparison.OrdinalIgnoreCase))
+            return new { status = "ok", mode = "no_card_reward" };
+
+        var options = CardCreationOptions.ForNonCombatWithDefaultOdds(new[] { player.Character.CardPool });
+        var rewards = SimulateBundles(player, ev, optionIndex, options, rewardCount: 2, cardCountPerReward: 3,
+            saltTag: "Trial:NondescriptGuilty");
+
+        return new
+        {
+            status = "ok",
+            mode = "card_reward",
+            rewardCount = 2,
+            cardCountPerReward = 3,
+            rewards
+        };
+    }
+
+    // ------------------------
+    // Shared simulation helpers
+    // ------------------------
+    private static List<object> SimulateSingleBundle(
+        Player player,
+        EventModel ev,
+        int optionIndex,
+        CardCreationOptions options,
+        int cardCount,
+        string saltTag,
+        bool forceUpgradeAll = false)
+    {
+        var rewardsRng = BuildDetachedRewardsRng(player, ev, optionIndex, saltTag.GetHashCode());
+        var cardRarityOdds = CloneCardRarityOdds(player, rewardsRng);
+
+        var cards = CreateForRewardDetached(player, cardRarityOdds, rewardsRng, cardCount, CloneOptions(options)).ToList();
+        if (forceUpgradeAll)
+        {
+            foreach (var c in cards)
+                if (c.IsUpgradable && !c.IsUpgraded)
+                    CardCmd.Upgrade(c);
+        }
+
+        return cards.Select(ToCardDto).ToList();
+    }
+
+    private static List<List<object>> SimulateBundles(
+        Player player,
+        EventModel ev,
+        int optionIndex,
+        CardCreationOptions options,
+        int rewardCount,
+        int cardCountPerReward,
+        string saltTag)
+    {
+        var rewardsRng = BuildDetachedRewardsRng(player, ev, optionIndex, saltTag.GetHashCode());
+        var cardRarityOdds = CloneCardRarityOdds(player, rewardsRng);
+
+        var bundles = new List<List<object>>();
+        for (var i = 0; i < rewardCount; i++)
+        {
+            var cards = CreateForRewardDetached(player, cardRarityOdds, rewardsRng, cardCountPerReward, CloneOptions(options))
+                .Select(ToCardDto)
+                .ToList();
+            bundles.Add(cards);
+        }
+
+        return bundles;
     }
 
     private static IEnumerable<CardModel> CreateForRewardDetached(
@@ -182,9 +318,7 @@ public static class EventCardPredictor
             results.Add(card);
 
             if (!options.Flags.HasFlag(CardCreationFlags.NoUpgradeRoll))
-            {
                 RollForUpgradeDetached(player, card, rewardsRng, 0m);
-            }
         }
 
         return results;
@@ -198,7 +332,6 @@ public static class EventCardPredictor
         CardCreationOptions options)
     {
         var pool = options.GetPossibleCards(player).Except(blacklist).ToList();
-
         pool = FilterForPlayerCount(player.RunState, pool).ToList();
 
         CardRarity? selectedRarity = null;
@@ -235,8 +368,7 @@ public static class EventCardPredictor
         bool forceRarityOddsChange)
     {
         var useChangingOdds = forceRarityOddsChange ||
-                              (source == CardCreationSource.Encounter &&
-                               (uint)(rollMethod - 1) <= 2u);
+                              (source == CardCreationSource.Encounter && (uint)(rollMethod - 1) <= 2u);
 
         var rarity = useChangingOdds
             ? cardRarityOdds.Roll(rollMethod)
@@ -261,7 +393,6 @@ public static class EventCardPredictor
         if (!card.IsUpgradable)
             return;
 
-        // 对齐源码：非稀有在更高层数有提升概率
         decimal chance = baseChance;
         if (card.Rarity != CardRarity.Rare)
         {
@@ -280,19 +411,16 @@ public static class EventCardPredictor
     private static CardCreationOptions CloneOptions(CardCreationOptions original)
     {
         if (original.CustomCardPool != null)
-        {
-            return new CardCreationOptions(original.CustomCardPool, original.Source, original.RarityOdds)
-                .WithFlags(original.Flags);
-        }
+            return new CardCreationOptions(original.CustomCardPool, original.Source, original.RarityOdds).WithFlags(original.Flags);
 
         return new CardCreationOptions(original.CardPools, original.Source, original.RarityOdds, original.CardPoolFilter)
             .WithFlags(original.Flags);
     }
 
-    private static Rng BuildDetachedRewardsRng(Player player, EventModel localEvent, int optionIndex, int salt)
+    private static Rng BuildDetachedRewardsRng(Player player, EventModel ev, int optionIndex, int salt)
     {
         var baseSeed = player.PlayerRng.Rewards.Seed;
-        var eventHash = (uint)localEvent.Id.ToString().GetHashCode();
+        var eventHash = (uint)ev.Id.ToString().GetHashCode();
         var seed = baseSeed ^ eventHash ^ ((uint)optionIndex * 2654435761u) ^ (uint)salt;
         return new Rng(seed, player.PlayerRng.Rewards.Counter);
     }
@@ -301,5 +429,44 @@ public static class EventCardPredictor
     {
         var current = player.PlayerOdds.CardRarity.CurrentValue;
         return new CardRarityOdds(current, detachedRewardsRng);
+    }
+
+    private static object ToCardDto(CardModel c)
+    {
+        return new
+        {
+            name = c.Title,
+            id = c.Id.ToString(),
+            rarity = c.Rarity.ToString(),
+            cardType = c.Type.ToString(),
+            isUpgraded = c.IsUpgraded,
+            upgradeLevel = c.CurrentUpgradeLevel,
+            description = c.Description.GetRawText()
+        };
+    }
+
+    private static PotionModel? ExtractPotionFromOption(EventOption option)
+    {
+        if (option.HoverTips == null)
+            return null;
+
+        foreach (var tip in option.HoverTips)
+            if (tip.CanonicalModel is PotionModel p)
+                return p;
+
+        return null;
+    }
+
+    private static CardType? GetFutureOfPotionsMappedType(TheFutureOfPotions ev, PotionModel potion)
+    {
+        var f = typeof(TheFutureOfPotions).GetField("_cardTypes", BindingFlags.NonPublic | BindingFlags.Instance);
+        if (f?.GetValue(ev) is not Dictionary<PotionModel, CardType> dict)
+            return null;
+
+        foreach (var kv in dict)
+            if (kv.Key.Id == potion.Id)
+                return kv.Value;
+
+        return null;
     }
 }

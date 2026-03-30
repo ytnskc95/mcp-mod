@@ -8,6 +8,7 @@ using HarmonyLib;
 using McpMod.FuturePredictor;
 using McpMod.McpRewardInjector;
 using McpMod.McpPlayerManager;
+using McpMod.McpShopManager;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Modding;
 
@@ -62,6 +63,7 @@ public static class McpMod
         PlayerUtils.Initialize();
         RewardRoutes.Initialize();
         FuturePredictorRoutes.Initialize();
+        ShopRoutes.Initialize();
         
         ApiRouter.Register("GET", "/",context =>
         {

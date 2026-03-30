@@ -6,6 +6,17 @@ using MegaCrit.Sts2.Core.Models;
 
 namespace McpMod.McpRewardInjector;
 
+/// <summary>
+/// 拦截 RelicFactory.PullNextRelicFromBack，在商店生成遗物时注入预设遗物。
+///
+/// 工作流程（与卡牌奖励注入一致）：
+///   1. 进入商店前，通过 API 向 ShopRelicRewardPool 添加遗物 ID
+///   2. MerchantRoom.Enter → MerchantInventory.PopulateRelicEntries
+///      → 对每个槽位调用 RelicFactory.PullNextRelicFromBack(player, rarity, blacklist)
+///   3. 本 Patch 在每次调用时检查 pool 中是否有待注入的遗物
+///   4. 如果有，按 FIFO 顺序取出，强制返回该遗物（忽略槽位原始稀有度）
+///   5. 从 GrabBag 中移除，保持与原始逻辑一致
+/// </summary>
 [HarmonyPatch(typeof(RelicFactory))]
 public static class RelicFactoryPatches
 {
@@ -21,32 +32,48 @@ public static class RelicFactoryPatches
         if (!RewardPool.IsShopRewardEnabled || !RewardPool.HasAnyShopRelicRewards())
             return true;
 
+        // 从队列中尝试取出下一个待注入的遗物
+        var nextRelicId = RewardPool.PeekNextShopRelicId();
+        if (nextRelicId == null)
+            return true;
+
+        // 在 ModelDb 中查找目标遗物
+        RelicModel? targetRelic = ModelDb.AllRelics
+            .FirstOrDefault(r => string.Equals(r.Id.Entry, nextRelicId, StringComparison.OrdinalIgnoreCase));
+
+        if (targetRelic == null)
+        {
+            McpMod.Logger.Error($"[RelicFactoryPatches] Relic '{nextRelicId}' not found in ModelDb, skipping injection");
+            RewardPool.ConsumeNextShopRelicId(); // 消耗掉无效的 ID，避免卡住
+            return true; // 回退到原始逻辑
+        }
+
+        // 检查是否在黑名单中（已经在商店中的遗物）
         var blacklistSet = (blacklist as RelicModel[]) ?? blacklist.ToArray();
-        foreach (var item in blacklistSet)
-            item.AssertCanonical();
-
-        // 候选集 = 所有同稀有度遗物，排除黑名单，并且运行中可用
-        var candidates = ModelDb.AllRelics
-            .Where(r => r.Rarity == rarity)
-            .Where(r => !blacklistSet.Contains(r))
-            .Where(r => r.IsAllowed(player.RunState))
-            .ToList();
-
-        if (candidates.Count == 0)
+        if (blacklistSet.Contains(targetRelic))
+        {
+            McpMod.Logger.Info($"[RelicFactoryPatches] Relic '{nextRelicId}' is in blacklist, skipping");
+            RewardPool.ConsumeNextShopRelicId();
             return true;
+        }
 
-        var matched = RewardPool.ExtractAllMatchesForShopRelic(candidates).ToList();
-        if (matched.Count == 0)
+        // 检查运行中是否可用
+        if (!targetRelic.IsAllowed(player.RunState))
+        {
+            McpMod.Logger.Info($"[RelicFactoryPatches] Relic '{nextRelicId}' is not allowed in current run, skipping");
+            RewardPool.ConsumeNextShopRelicId();
             return true;
+        }
 
-        var chosen = matched[^1]; // 对齐 PullFromBack 语义：取末尾
-        __result = chosen;
+        // 成功注入
+        RewardPool.ConsumeNextShopRelicId();
+        __result = targetRelic;
 
-        // 与原逻辑一致：从玩家和共享 relic grab bag 中移除，避免后续再出
-        player.RelicGrabBag.Remove(chosen);
-        player.RunState.SharedRelicGrabBag.Remove(chosen);
+        // 与原逻辑一致：从 GrabBag 中移除，避免后续重复出现
+        player.RelicGrabBag.Remove(targetRelic);
+        player.RunState.SharedRelicGrabBag.Remove(targetRelic);
 
-        McpMod.Logger.Info($"[PullNextRelicFromBack_Prefix] forced relic: {chosen.Id}");
+        McpMod.Logger.Info($"[RelicFactoryPatches] Injected relic '{targetRelic.Id}' (requested: '{nextRelicId}', slot rarity was: {rarity})");
         return false;
     }
 }

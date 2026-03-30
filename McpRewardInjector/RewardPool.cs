@@ -5,12 +5,21 @@ namespace McpMod.McpRewardInjector;
 /// <summary>
 /// 管理战斗奖励和商店物品的奖励池
 /// 分别管理三种类型的奖励：战斗卡牌、商店卡牌、商店遗物
+///
+/// 商店遗物使用有序队列（List），按 FIFO 顺序注入到商店的3个遗物槽位中。
+/// 战斗卡牌和商店卡牌仍使用 HashSet（模糊匹配）。
 /// </summary>
 public static class RewardPool
 {
     private static readonly HashSet<string> _combatRewards = new();
     private static readonly HashSet<string> _shopRewards = new();
-    private static readonly HashSet<string> _shopRelicRewards = new();
+    
+    /// <summary>
+    /// 商店遗物注入队列（有序，FIFO）
+    /// 存储 Relic Entry ID（如 "ChemicalX", "DollysMirror"）
+    /// 进入商店时按顺序依次注入到3个遗物槽位
+    /// </summary>
+    private static readonly List<string> _shopRelicQueue = new();
 
     /// <summary>
     /// 控制是否在战斗中应用奖励修改
@@ -82,32 +91,60 @@ public static class RewardPool
 
     #endregion
 
-    #region Shop Relic Rewards
+    #region Shop Relic Rewards (FIFO Queue)
 
-    public static void AddShopRelicReward(string relicTitle)
+    /// <summary>
+    /// 添加遗物 ID 到注入队列尾部
+    /// </summary>
+    public static void AddShopRelicReward(string relicId)
     {
-        if (!string.IsNullOrEmpty(relicTitle))
-            _shopRelicRewards.Add(relicTitle);
+        if (!string.IsNullOrEmpty(relicId))
+            _shopRelicQueue.Add(relicId);
     }
 
-    public static void RemoveShopRelicReward(string relicTitle)
+    /// <summary>
+    /// 从队列中移除指定遗物 ID（移除第一个匹配项）
+    /// </summary>
+    public static void RemoveShopRelicReward(string relicId)
     {
-        _shopRelicRewards.Remove(relicTitle);
+        _shopRelicQueue.Remove(relicId);
     }
 
+    /// <summary>
+    /// 获取队列中所有待注入的遗物 ID
+    /// </summary>
     public static IEnumerable<string> GetAllShopRelicRewards()
     {
-        return _shopRelicRewards.ToList();
+        return _shopRelicQueue.ToList();
     }
 
     public static bool HasAnyShopRelicRewards()
     {
-        return _shopRelicRewards.Count > 0;
+        return _shopRelicQueue.Count > 0;
     }
 
     public static void ClearShopRelicRewards()
     {
-        _shopRelicRewards.Clear();
+        _shopRelicQueue.Clear();
+    }
+
+    /// <summary>
+    /// 查看队列头部的遗物 ID（不移除）
+    /// </summary>
+    public static string? PeekNextShopRelicId()
+    {
+        return _shopRelicQueue.Count > 0 ? _shopRelicQueue[0] : null;
+    }
+
+    /// <summary>
+    /// 消耗队列头部的遗物 ID（移除并返回）
+    /// </summary>
+    public static string? ConsumeNextShopRelicId()
+    {
+        if (_shopRelicQueue.Count == 0) return null;
+        var id = _shopRelicQueue[0];
+        _shopRelicQueue.RemoveAt(0);
+        return id;
     }
 
     #endregion
@@ -118,22 +155,22 @@ public static class RewardPool
     {
         _combatRewards.Clear();
         _shopRewards.Clear();
-        _shopRelicRewards.Clear();
+        _shopRelicQueue.Clear();
     }
 
     public static IEnumerable<string> GetAll()
     {
-        return _combatRewards.Concat(_shopRewards).Concat(_shopRelicRewards).ToList();
+        return _combatRewards.Concat(_shopRewards).Concat(_shopRelicQueue).ToList();
     }
 
     public static bool HasAny()
     {
-        return _combatRewards.Count > 0 || _shopRewards.Count > 0 || _shopRelicRewards.Count > 0;
+        return _combatRewards.Count > 0 || _shopRewards.Count > 0 || _shopRelicQueue.Count > 0;
     }
 
     #endregion
 
-    #region Matching
+    #region Card Matching (战斗卡牌和商店卡牌)
 
     private static bool MatchesCombat(CardModel card)
     {
@@ -145,12 +182,6 @@ public static class RewardPool
     {
         var title = card.Title;
         return _shopRewards.Any(p => title.Contains(p, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static bool MatchesShopRelic(RelicModel relic)
-    {
-        var title = relic.Title?.GetRawText() ?? relic.Id.ToString();
-        return _shopRelicRewards.Any(p => title.Contains(p, StringComparison.OrdinalIgnoreCase));
     }
 
     public static CardModel? ExtractMatchForCombat(IEnumerable<CardModel> cards)
@@ -203,23 +234,6 @@ public static class RewardPool
             _shopRewards.RemoveWhere(p => card.Title.Contains(p, StringComparison.OrdinalIgnoreCase));
 
         return matchedCards;
-    }
-
-    public static IEnumerable<RelicModel> ExtractAllMatchesForShopRelic(IEnumerable<RelicModel> relics)
-    {
-        var matchedRelics = new List<RelicModel>();
-
-        foreach (var relic in relics)
-            if (MatchesShopRelic(relic))
-                matchedRelics.Add(relic);
-
-        foreach (var relic in matchedRelics)
-        {
-            var title = relic.Title?.GetRawText() ?? relic.Id.ToString();
-            _shopRelicRewards.RemoveWhere(p => title.Contains(p, StringComparison.OrdinalIgnoreCase));
-        }
-
-        return matchedRelics;
     }
 
     #endregion

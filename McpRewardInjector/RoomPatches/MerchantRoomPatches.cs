@@ -10,33 +10,30 @@ namespace McpMod.McpRewardInjector.RoomPatches;
 /// </summary>
 public static class MerchantRoomPatches
 {
-    private static readonly string[] EnterCandidates = { "Enter", "EnterInternal", "EnterInternalAsync", "OnEnter" };
-    private static readonly string[] ExitCandidates = { "Exit", "ExitInternal", "ExitInternalAsync", "OnExit" };
-
-    private static MethodInfo? _enterMethod;
-    private static MethodInfo? _exitMethod;
+    private static readonly string[] EnterCandidates = ["Enter", "EnterInternal", "EnterInternalAsync", "OnEnter"];
+    private static readonly string[] ExitCandidates = ["Exit", "ExitInternal", "ExitInternalAsync", "OnExit"];
 
     public static void Apply(Harmony harmony)
     {
-        _enterMethod = FindMethod(typeof(MerchantRoom), EnterCandidates);
-        _exitMethod = FindMethod(typeof(MerchantRoom), ExitCandidates);
+        var enterMethod = FindMethod(typeof(MerchantRoom), EnterCandidates, "Enter");
+        var exitMethod = FindMethod(typeof(MerchantRoom), ExitCandidates, "Exit");
 
-        if (_enterMethod != null)
+        if (enterMethod != null)
         {
-            harmony.Patch(_enterMethod,
+            harmony.Patch(enterMethod,
                 prefix: new HarmonyMethod(typeof(MerchantRoomPatches), nameof(Enter_Prefix)));
-            McpMod.Logger.Info($"[Patch] MerchantRoom enter → {_enterMethod.Name}");
+            McpMod.Logger.Info($"[Patch] MerchantRoom enter → {enterMethod.Name}");
         }
         else
         {
             McpMod.Logger.Error("[Patch] MerchantRoom: no enter method found, shop reward injection may not work");
         }
 
-        if (_exitMethod != null)
+        if (exitMethod != null)
         {
-            harmony.Patch(_exitMethod,
+            harmony.Patch(exitMethod,
                 prefix: new HarmonyMethod(typeof(MerchantRoomPatches), nameof(Exit_Prefix)));
-            McpMod.Logger.Info($"[Patch] MerchantRoom exit → {_exitMethod.Name}");
+            McpMod.Logger.Info($"[Patch] MerchantRoom exit → {exitMethod.Name}");
         }
         else
         {
@@ -56,17 +53,17 @@ public static class MerchantRoomPatches
         RewardPool.IsShopRewardEnabled = false;
     }
 
-    private static MethodInfo? FindMethod(Type type, string[] candidates)
+    private static MethodInfo? FindMethod(Type type, string[] candidates, string contains)
     {
         foreach (var name in candidates)
         {
             var method = AccessTools.Method(type, name);
             if (method != null) return method;
         }
-        // Fallback: match by return type Task + has IRunState parameter
+
         return type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-            .FirstOrDefault(m => m.ReturnType == typeof(System.Threading.Tasks.Task)
-                              && m.Name.Contains("Enter", StringComparison.OrdinalIgnoreCase)
-                              && m.GetParameters().Length >= 1);
+            .FirstOrDefault(m => m.ReturnType == typeof(Task)
+                                 && m.Name.Contains(contains, StringComparison.OrdinalIgnoreCase)
+                                 && m.GetParameters().Length >= 1);
     }
 }

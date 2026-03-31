@@ -10,8 +10,8 @@ namespace McpMod.McpRewardInjector.RoomPatches;
 /// </summary>
 public static class CombatRoomPatches
 {
-    private static readonly string[] EnterCandidates = { "Enter", "EnterInternal", "EnterInternalAsync", "OnEnter" };
-    private static readonly string[] ExitCandidates = { "Exit", "ExitInternal", "ExitInternalAsync", "OnExit" };
+    private static readonly string[] EnterCandidates = ["Enter", "EnterInternal", "EnterInternalAsync", "OnEnter"];
+    private static readonly string[] ExitCandidates = ["Exit", "ExitInternal", "ExitInternalAsync", "OnExit"];
 
     public static void Apply(Harmony harmony)
     {
@@ -60,9 +60,10 @@ public static class CombatRoomPatches
             var method = AccessTools.Method(type, name);
             if (method != null) return method;
         }
+
         return type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-            .FirstOrDefault(m => m.ReturnType == typeof(System.Threading.Tasks.Task)
-                              && m.Name.Contains(contains, StringComparison.OrdinalIgnoreCase)
-                              && m.GetParameters().Length >= 1);
+            .FirstOrDefault(m => m.ReturnType == typeof(Task)
+                                 && m.Name.Contains(contains, StringComparison.OrdinalIgnoreCase)
+                                 && m.GetParameters().Length >= 1);
     }
 }

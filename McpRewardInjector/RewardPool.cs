@@ -92,7 +92,7 @@ public static class RewardPool
                 .Where(r => r.Rarity == RelicRarity.Shop)
                 .Where(r =>
                 {
-                    var title = r.Title?.GetRawText() ?? "";
+                    var title = r.Title.GetRawText();
                     return title.Contains(nameOrId, StringComparison.OrdinalIgnoreCase);
                 })
                 .ToList();
@@ -101,7 +101,7 @@ public static class RewardPool
                 relic = matches[0];
             else if (matches.Count > 1)
                 return (false,
-                    $"Ambiguous: '{nameOrId}' matches {matches.Count} relics: {string.Join(", ", matches.Select(r => $"{r.Id.Entry}({r.Title?.GetRawText()})"))}. Use exact Entry ID.",
+                    $"Ambiguous: '{nameOrId}' matches {matches.Count} relics: {string.Join(", ", matches.Select(r => $"{r.Id.Entry}({r.Title.GetRawText()})"))}. Use exact Entry ID.",
                     null);
         }
 
@@ -109,7 +109,8 @@ public static class RewardPool
             return (false, $"Relic '{nameOrId}' not found", null);
 
         if (relic.Rarity != RelicRarity.Shop)
-            return (false, $"Relic '{relic.Id.Entry}' is {relic.Rarity} rarity, not Shop. Only Shop relics can be added.", null);
+            return (false,
+                $"Relic '{relic.Id.Entry}' is {relic.Rarity} rarity, not Shop. Only Shop relics can be added.", null);
 
         _shopRelicQueue.Add(relic.Id.Entry);
         return (true, null, relic.Id.Entry);
@@ -176,13 +177,13 @@ public static class RewardPool
         {
             var matches = ModelDb.AllRelics
                 .Where(r => r.Rarity != RelicRarity.Shop)
-                .Where(r => (r.Title?.GetRawText() ?? "").Contains(nameOrId, StringComparison.OrdinalIgnoreCase))
+                .Where(r => r.Title.GetRawText().Contains(nameOrId, StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
             if (matches.Count == 1) relic = matches[0];
             else if (matches.Count > 1)
                 return (false,
-                    $"Ambiguous: '{nameOrId}' matches {matches.Count} relics: {string.Join(", ", matches.Select(r => $"{r.Id.Entry}({r.Title?.GetRawText()})"))}. Use exact Entry ID.",
+                    $"Ambiguous: '{nameOrId}' matches {matches.Count} relics: {string.Join(", ", matches.Select(r => $"{r.Id.Entry}({r.Title.GetRawText()})"))}. Use exact Entry ID.",
                     null);
         }
 
@@ -190,7 +191,8 @@ public static class RewardPool
             return (false, $"Relic '{nameOrId}' not found", null);
 
         if (relic.Rarity == RelicRarity.Shop)
-            return (false, $"'{relic.Id.Entry}' is Shop rarity. Use the shop_relic queue (third slot) for Shop relics.", null);
+            return (false, $"'{relic.Id.Entry}' is Shop rarity. Use the shop_relic queue (third slot) for Shop relics.",
+                null);
 
         _shopRelicSlotQueue.Add(relic.Id.Entry);
         return (true, null, relic.Id.Entry);

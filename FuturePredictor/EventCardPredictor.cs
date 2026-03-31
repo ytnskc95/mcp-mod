@@ -27,11 +27,6 @@ public static class EventCardPredictor
         try
         {
             var localEvent = RunManager.Instance.EventSynchronizer.GetLocalEvent();
-            if (localEvent == null)
-            {
-                return new { status = "error", message = "No active local event" };
-            }
-
             var options = localEvent.CurrentOptions;
             var result = new List<object>();
 
@@ -70,22 +65,17 @@ public static class EventCardPredictor
     private static object PredictForOption(Player player, EventModel ev, EventOption option, int optionIndex)
     {
         // 按事件类型分发（源码级）
-        if (ev is BrainLeech)
-            return PredictBrainLeech(player, ev, option, optionIndex);
-
-        if (ev is TheFutureOfPotions)
-            return PredictFutureOfPotions(player, (TheFutureOfPotions)ev, option, optionIndex);
-
-        if (ev is ColorfulPhilosophers)
-            return PredictColorfulPhilosophers(player, ev, option, optionIndex);
-
-        if (ev is Trial)
-            return PredictTrial(player, ev, option, optionIndex);
-
-        return new
+        return ev switch
         {
-            status = "unsupported",
-            message = "Current event is not yet implemented for source-level card simulation"
+            BrainLeech => PredictBrainLeech(player, ev, option, optionIndex),
+            TheFutureOfPotions fop => PredictFutureOfPotions(player, fop, option, optionIndex),
+            ColorfulPhilosophers => PredictColorfulPhilosophers(player, ev, option, optionIndex),
+            Trial => PredictTrial(player, ev, option, optionIndex),
+            _ => new
+            {
+                status = "unsupported",
+                message = "Current event is not yet implemented for source-level card simulation"
+            }
         };
     }
 
@@ -115,7 +105,8 @@ public static class EventCardPredictor
         {
             var rewardCount = ev.DynamicVars["RewardCount"].IntValue;
             var cardCount = 3;
-            var options = CardCreationOptions.ForNonCombatWithDefaultOdds(new[] { ModelDb.CardPool<MegaCrit.Sts2.Core.Models.CardPools.ColorlessCardPool>() });
+            var options = CardCreationOptions.ForNonCombatWithDefaultOdds(new[]
+                { ModelDb.CardPool<MegaCrit.Sts2.Core.Models.CardPools.ColorlessCardPool>() });
 
             var bundles = SimulateBundles(player, ev, optionIndex, options, rewardCount, cardCount, "BrainLeech:Rip");
             return new
@@ -134,7 +125,8 @@ public static class EventCardPredictor
     // ------------------------
     // TheFutureOfPotions
     // ------------------------
-    private static object PredictFutureOfPotions(Player player, TheFutureOfPotions ev, EventOption option, int optionIndex)
+    private static object PredictFutureOfPotions(Player player, TheFutureOfPotions ev, EventOption option,
+        int optionIndex)
     {
         // INITIAL 里每个可点选项都是 POTION 交易，核心是：
         // rarity 由 potion 决定；type 来自事件内部 _cardTypes[potion]；给 1 个 CardReward(3张) 并全部升级
@@ -158,10 +150,12 @@ public static class EventCardPredictor
         };
 
         var options = CardCreationOptions
-            .ForNonCombatWithUniformOdds(new[] { player.Character.CardPool }, c => c.Rarity == targetRarity && c.Type == mappedType.Value)
+            .ForNonCombatWithUniformOdds([player.Character.CardPool],
+                c => c.Rarity == targetRarity && c.Type == mappedType.Value)
             .WithFlags(CardCreationFlags.NoRarityModification);
 
-        var cards = SimulateSingleBundle(player, ev, optionIndex, options, 3, "TheFutureOfPotions:Trade", forceUpgradeAll: true);
+        var cards = SimulateSingleBundle(player, ev, optionIndex, options, 3, "TheFutureOfPotions:Trade",
+            forceUpgradeAll: true);
         return new
         {
             status = "ok",
@@ -206,10 +200,12 @@ public static class EventCardPredictor
         var rewardsRng = BuildDetachedRewardsRng(player, ev, optionIndex, "ColorfulPhilosophers".GetHashCode());
         var cardRarityOdds = CloneCardRarityOdds(player, rewardsRng);
 
-        var common = CreateForRewardDetached(player, cardRarityOdds, rewardsRng, perRewardCount, CloneOptions(commonOpts))
-            .Select(ToCardDto).ToList();
-        var uncommon = CreateForRewardDetached(player, cardRarityOdds, rewardsRng, perRewardCount, CloneOptions(uncommonOpts))
-            .Select(ToCardDto).ToList();
+        var common =
+            CreateForRewardDetached(player, cardRarityOdds, rewardsRng, perRewardCount, CloneOptions(commonOpts))
+                .Select(ToCardDto).ToList();
+        var uncommon =
+            CreateForRewardDetached(player, cardRarityOdds, rewardsRng, perRewardCount, CloneOptions(uncommonOpts))
+                .Select(ToCardDto).ToList();
         var rare = CreateForRewardDetached(player, cardRarityOdds, rewardsRng, perRewardCount, CloneOptions(rareOpts))
             .Select(ToCardDto).ToList();
 
@@ -266,7 +262,8 @@ public static class EventCardPredictor
         var rewardsRng = BuildDetachedRewardsRng(player, ev, optionIndex, saltTag.GetHashCode());
         var cardRarityOdds = CloneCardRarityOdds(player, rewardsRng);
 
-        var cards = CreateForRewardDetached(player, cardRarityOdds, rewardsRng, cardCount, CloneOptions(options)).ToList();
+        var cards = CreateForRewardDetached(player, cardRarityOdds, rewardsRng, cardCount, CloneOptions(options))
+            .ToList();
         if (forceUpgradeAll)
         {
             foreach (var c in cards)
@@ -292,7 +289,8 @@ public static class EventCardPredictor
         var bundles = new List<List<object>>();
         for (var i = 0; i < rewardCount; i++)
         {
-            var cards = CreateForRewardDetached(player, cardRarityOdds, rewardsRng, cardCountPerReward, CloneOptions(options))
+            var cards = CreateForRewardDetached(player, cardRarityOdds, rewardsRng, cardCountPerReward,
+                    CloneOptions(options))
                 .Select(ToCardDto)
                 .ToList();
             bundles.Add(cards);
@@ -411,9 +409,11 @@ public static class EventCardPredictor
     private static CardCreationOptions CloneOptions(CardCreationOptions original)
     {
         if (original.CustomCardPool != null)
-            return new CardCreationOptions(original.CustomCardPool, original.Source, original.RarityOdds).WithFlags(original.Flags);
+            return new CardCreationOptions(original.CustomCardPool, original.Source, original.RarityOdds).WithFlags(
+                original.Flags);
 
-        return new CardCreationOptions(original.CardPools, original.Source, original.RarityOdds, original.CardPoolFilter)
+        return new CardCreationOptions(original.CardPools, original.Source, original.RarityOdds,
+                original.CardPoolFilter)
             .WithFlags(original.Flags);
     }
 

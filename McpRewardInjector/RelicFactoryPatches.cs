@@ -20,7 +20,7 @@ namespace McpMod.McpRewardInjector;
 public static class RelicFactoryPatches
 {
     [HarmonyPatch(nameof(RelicFactory.PullNextRelicFromBack))]
-    [HarmonyPatch(new[] { typeof(Player), typeof(RelicRarity), typeof(IEnumerable<RelicModel>) })]
+    [HarmonyPatch([typeof(Player), typeof(RelicRarity), typeof(IEnumerable<RelicModel>)])]
     [HarmonyPrefix]
     public static bool PullNextRelicFromBack_Prefix(
         ref RelicModel __result,
@@ -28,11 +28,11 @@ public static class RelicFactoryPatches
         RelicRarity rarity,
         IEnumerable<RelicModel> blacklist)
     {
-        // 仅拦截商店第三格（Shop rarity）
-        if (rarity != RelicRarity.Shop)
+        if (!RewardPool.IsShopRewardEnabled || !RewardPool.HasAnyShopRelicRewards())
             return true;
 
-        if (!RewardPool.IsShopRewardEnabled || !RewardPool.HasAnyShopRelicRewards())
+        // 仅拦截商店第三格（Shop rarity）
+        if (rarity != RelicRarity.Shop)
             return true;
 
         // 从队列头部取出下一个待注入的遗物 ID
@@ -46,7 +46,8 @@ public static class RelicFactoryPatches
 
         if (targetRelic == null)
         {
-            McpMod.Logger.Error($"[RelicFactoryPatches] Relic '{nextRelicId}' not found in ModelDb, consuming and skipping");
+            McpMod.Logger.Error(
+                $"[RelicFactoryPatches] Relic '{nextRelicId}' not found in ModelDb, consuming and skipping");
             RewardPool.ConsumeNextShopRelicId();
             return true;
         }
@@ -54,13 +55,14 @@ public static class RelicFactoryPatches
         // 安全检查：必须是 Shop rarity（添加时已验证，这里双重保险）
         if (targetRelic.Rarity != RelicRarity.Shop)
         {
-            McpMod.Logger.Error($"[RelicFactoryPatches] Relic '{nextRelicId}' is {targetRelic.Rarity}, not Shop. Consuming and skipping");
+            McpMod.Logger.Error(
+                $"[RelicFactoryPatches] Relic '{nextRelicId}' is {targetRelic.Rarity}, not Shop. Consuming and skipping");
             RewardPool.ConsumeNextShopRelicId();
             return true;
         }
 
         // 检查是否在黑名单中
-        var blacklistSet = (blacklist as RelicModel[]) ?? blacklist.ToArray();
+        var blacklistSet = blacklist as RelicModel[] ?? blacklist.ToArray();
         if (blacklistSet.Contains(targetRelic))
         {
             McpMod.Logger.Info($"[RelicFactoryPatches] Relic '{nextRelicId}' is in blacklist, consuming and skipping");
@@ -71,7 +73,8 @@ public static class RelicFactoryPatches
         // 检查运行中是否可用
         if (!targetRelic.IsAllowed(player.RunState))
         {
-            McpMod.Logger.Info($"[RelicFactoryPatches] Relic '{nextRelicId}' is not allowed in current run, consuming and skipping");
+            McpMod.Logger.Info(
+                $"[RelicFactoryPatches] Relic '{nextRelicId}' is not allowed in current run, consuming and skipping");
             RewardPool.ConsumeNextShopRelicId();
             return true;
         }

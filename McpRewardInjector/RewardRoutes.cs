@@ -37,6 +37,8 @@ public static class RewardRoutes
             McpMod.WriteJsonResponse(context.Response, RewardUtils.GetPoolStatus());
             return Task.CompletedTask;
         });
+
+        _ = new RemoveByIndexModel();
     }
 
     // ═══════════════════════════════════════════
@@ -138,7 +140,7 @@ public static class RewardRoutes
                     .Select(r => new
                     {
                         entry = r.Id.Entry,
-                        name = r.Title?.GetRawText() ?? r.Id.Entry,
+                        name = r.Title.GetRawText(),
                         merchantCost = r.MerchantCost
                     })
                     .OrderBy(r => r.entry)
@@ -170,7 +172,7 @@ public static class RewardRoutes
                 {
                     index = i,
                     entry = id,
-                    name = relic?.Title?.GetRawText() ?? "(unknown)",
+                    name = relic?.Title.GetRawText() ?? "(unknown)",
                     merchantCost = relic?.MerchantCost ?? 0
                 };
             }).ToList();
@@ -211,7 +213,7 @@ public static class RewardRoutes
                 status = "ok",
                 message = $"Shop relic '{resolvedEntry}' added to queue",
                 entry = resolvedEntry,
-                name = relic?.Title?.GetRawText() ?? resolvedEntry,
+                name = relic?.Title.GetRawText() ?? resolvedEntry,
                 queue_size = RewardPool.GetShopRelicQueue().Count
             });
             return Task.CompletedTask;

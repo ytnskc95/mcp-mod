@@ -1,4 +1,5 @@
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.Extensions;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Models;
@@ -172,12 +173,12 @@ public static class AncientPredictor
         var pool3 = BuildOrobasPool3(player);
         var slot3 = rng.NextItem(pool3);
 
-        return new List<object>
-        {
-            RelicOptionDto(slot1),
-            RelicOptionDto(slot2),
-            RelicOptionDto(slot3)
-        };
+        return 
+        [
+            RelicOptionDto(slot1!),
+            RelicOptionDto(slot2!),
+            RelicOptionDto(slot3!)
+        ];
     }
 
     private static List<string> BuildOrobasPool3(Player player)

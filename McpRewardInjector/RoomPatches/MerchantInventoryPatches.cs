@@ -2,7 +2,6 @@ using System.Reflection;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.Models;
 
 namespace McpMod.McpRewardInjector.RoomPatches;
@@ -14,7 +13,7 @@ namespace McpMod.McpRewardInjector.RoomPatches;
 public static class MerchantInventoryPatches
 {
     private static readonly string[] CreateCandidates =
-        { "CreateForNormalMerchant", "CreateInventory", "Create", "CreateForMerchant" };
+        ["CreateForNormalMerchant", "CreateInventory", "Create", "CreateForMerchant"];
 
     public static void Apply(Harmony harmony)
     {
@@ -27,7 +26,8 @@ public static class MerchantInventoryPatches
         }
         else
         {
-            McpMod.Logger.Error("[Patch] MerchantInventory: no create method found, shop relic slot injection won't work");
+            McpMod.Logger.Error(
+                "[Patch] MerchantInventory: no create method found, shop relic slot injection won't work");
         }
     }
 
@@ -39,10 +39,11 @@ public static class MerchantInventoryPatches
             var method = AccessTools.Method(type, name);
             if (method != null) return method;
         }
+
         // Fallback: static method returning MerchantInventory with Player parameter
         return type.GetMethods(BindingFlags.Public | BindingFlags.Static)
             .FirstOrDefault(m => m.ReturnType == typeof(MerchantInventory)
-                              && m.GetParameters().Any(p => p.ParameterType == typeof(Player)));
+                                 && m.GetParameters().Any(p => p.ParameterType == typeof(Player)));
     }
 
     /// <summary>
@@ -103,7 +104,8 @@ public static class MerchantInventoryPatches
             }
             catch (Exception ex)
             {
-                McpMod.Logger.Error($"[ShopRelicInject] Failed to inject '{relicId}' into slot {slotIdx}: {ex.Message}");
+                McpMod.Logger.Error(
+                    $"[ShopRelicInject] Failed to inject '{relicId}' into slot {slotIdx}: {ex.Message}");
             }
 
             slotIdx++;
@@ -112,8 +114,7 @@ public static class MerchantInventoryPatches
 
     private static bool IsInGrabBag(Player player, RelicModel relic)
     {
-        if (player.RelicGrabBag.Contains(relic)) return true;
-        if (player.RunState.SharedRelicGrabBag.Contains(relic)) return true;
+        if (player.RelicGrabBag.Contains(relic) || player.RunState.SharedRelicGrabBag.Contains(relic)) return true;
         return false;
     }
 }

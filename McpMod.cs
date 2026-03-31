@@ -59,10 +59,11 @@ public static class McpMod
 
         Harmony harmony = new(ModId);
         
-        // Auto-patch annotation-based patches (CardFactory, RelicFactory, etc.)
+        // Auto-patch annotation-based patches (CardFactory, etc.)
         harmony.PatchAll();
         
         // Manual patches with version-safe method resolution
+        RelicFactoryPatches.Apply(harmony);
         MerchantRoomPatches.Apply(harmony);
         CombatRoomPatches.Apply(harmony);
         MerchantInventoryPatches.Apply(harmony);

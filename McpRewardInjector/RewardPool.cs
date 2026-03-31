@@ -17,11 +17,19 @@ public static class RewardPool
     private static readonly HashSet<string> _shopRewards = new();
 
     /// <summary>
-    /// 商店遗物注入队列（有序，FIFO）
+    /// 商店遗物注入队列（有序，FIFO）— 第三格 Shop rarity 专用
     /// 存储已验证的 Relic Entry ID（必须是 Shop rarity）
     /// 进入商店时从头部消耗一个，注入到第三格
     /// </summary>
     private static readonly List<string> _shopRelicQueue = new();
+
+    /// <summary>
+    /// 商店前两格遗物注入队列（有序，FIFO）
+    /// 存储已验证的 Relic Entry ID（Common/Uncommon/Rare）
+    /// 进入商店时依次替换第1、2格遗物（同稀有度不要求，直接替换）
+    /// 验证条件：遗物必须在 grab bag 中存在
+    /// </summary>
+    private static readonly List<string> _shopRelicSlotQueue = new();
 
     public static bool IsCombatRewardEnabled { get; set; }
     public static bool IsShopRewardEnabled { get; set; }
@@ -147,6 +155,70 @@ public static class RewardPool
 
     #endregion
 
+    #region Shop Relic Slot Queue (第1、2格，FIFO)
+
+    /// <summary>
+    /// 添加遗物到前两格替换队列。
+    /// 验证：遗物存在 且 不是 Shop rarity（Shop rarity 走第三格队列）。
+    /// Grab bag 验证延迟到注入时执行（进商店时检查）。
+    /// </summary>
+    public static (bool ok, string? error, string? resolvedEntry) TryAddShopSlotRelic(string nameOrId)
+    {
+        if (string.IsNullOrWhiteSpace(nameOrId))
+            return (false, "Name cannot be empty", null);
+
+        // 精确匹配 Entry ID
+        var relic = ModelDb.AllRelics
+            .FirstOrDefault(r => string.Equals(r.Id.Entry, nameOrId, StringComparison.OrdinalIgnoreCase));
+
+        // 模糊匹配 Title
+        if (relic == null)
+        {
+            var matches = ModelDb.AllRelics
+                .Where(r => r.Rarity != RelicRarity.Shop)
+                .Where(r => (r.Title?.GetRawText() ?? "").Contains(nameOrId, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (matches.Count == 1) relic = matches[0];
+            else if (matches.Count > 1)
+                return (false,
+                    $"Ambiguous: '{nameOrId}' matches {matches.Count} relics: {string.Join(", ", matches.Select(r => $"{r.Id.Entry}({r.Title?.GetRawText()})"))}. Use exact Entry ID.",
+                    null);
+        }
+
+        if (relic == null)
+            return (false, $"Relic '{nameOrId}' not found", null);
+
+        if (relic.Rarity == RelicRarity.Shop)
+            return (false, $"'{relic.Id.Entry}' is Shop rarity. Use the shop_relic queue (third slot) for Shop relics.", null);
+
+        _shopRelicSlotQueue.Add(relic.Id.Entry);
+        return (true, null, relic.Id.Entry);
+    }
+
+    public static (bool ok, string? error, string? removed) RemoveShopSlotRelicAt(int index)
+    {
+        if (index < 0 || index >= _shopRelicSlotQueue.Count)
+            return (false, $"Invalid index {index}. Queue size: {_shopRelicSlotQueue.Count}", null);
+        var removed = _shopRelicSlotQueue[index];
+        _shopRelicSlotQueue.RemoveAt(index);
+        return (true, null, removed);
+    }
+
+    public static IReadOnlyList<string> GetShopSlotRelicQueue() => _shopRelicSlotQueue.AsReadOnly();
+    public static bool HasAnyShopSlotRelics() => _shopRelicSlotQueue.Count > 0;
+    public static void ClearShopSlotRelics() => _shopRelicSlotQueue.Clear();
+
+    public static string? ConsumeNextShopSlotRelicId()
+    {
+        if (_shopRelicSlotQueue.Count == 0) return null;
+        var id = _shopRelicSlotQueue[0];
+        _shopRelicSlotQueue.RemoveAt(0);
+        return id;
+    }
+
+    #endregion
+
     #region General
 
     public static void Clear()
@@ -154,6 +226,7 @@ public static class RewardPool
         _combatRewards.Clear();
         _shopRewards.Clear();
         _shopRelicQueue.Clear();
+        _shopRelicSlotQueue.Clear();
     }
 
     public static IEnumerable<string> GetAll() =>

@@ -389,17 +389,25 @@
         <div class="grid">
             <!-- 当前商店遗物 -->
             <div class="panel">
-                <div class="panel-header orange">🏪 当前商店遗物 <span style="font-size:12px;font-weight:normal;">（点击遗物可替换）</span></div>
+                <div class="panel-header orange">🏪 当前商店遗物</div>
                 <div class="panel-content" id="shopRelicsPanel"><div class="empty-state">进入商店后显示</div></div>
             </div>
 
-            <!-- 遗物替换面板 -->
+            <!-- 前两格遗物注入队列 -->
             <div class="panel">
-                <div class="panel-header orange">🔄 遗物替换</div>
+                <div class="panel-header orange">🔄 遗物注入队列（前两格）</div>
                 <div class="panel-content">
-                    <div id="replaceSlotInfo" style="margin-bottom:12px;"><div class="empty-state">点击左侧遗物槽位查看可替换遗物</div></div>
-                    <div id="replaceAvailableList"></div>
-                    <div id="replaceMessage" class="message" style="margin-top:12px;"></div>
+                    <div style="font-size:12px;color:#666;margin-bottom:12px;">
+                        进入商店时自动替换第1、2格遗物。需在grab bag中存在。
+                    </div>
+                    <div id="slotRelicQueue"><div class="empty-state">队列为空</div></div>
+                    <hr style="margin:16px 0;border-color:#eee;">
+                    <div class="form-group"><label>添加遗物 (ID或中文名)</label><input type="text" id="slotRelicInput" placeholder="UnceasingTop 或 不休陀螺"></div>
+                    <div class="button-group">
+                        <button class="btn btn-primary" onclick="addSlotRelic()">添加到队列</button>
+                        <button class="btn btn-danger btn-sm" onclick="clearSlotRelicQueue()">清空队列</button>
+                    </div>
+                    <div id="slotRelicMessage" class="message" style="margin-top:12px;"></div>
                 </div>
             </div>
             <!-- 遗物注入队列 -->
@@ -486,7 +494,7 @@ function refreshCurrentPage() {
     const id = active.id;
     if (id === 'page-pile') { updatePiles(); }
     else if (id === 'page-reward') { updateRewardList(); }
-    else if (id === 'page-shop') { updateShopRelics(); updateShopRelicQueue(); }
+    else if (id === 'page-shop') { updateShopRelics(); updateShopRelicQueue(); updateSlotRelicQueue(); }
     else if (id === 'page-predict') { updatePredictions(); }
     else if (id === 'page-ancient') { updateAncient(); }
     else if (id === 'page-event') { updateEventCards(); }
@@ -647,7 +655,7 @@ async function updateShopRelics() {
         const el = document.getElementById('shopRelicsPanel');
         if (d.status !== 'ok') { el.innerHTML = `<div class="empty-state">${d.message}</div>`; return; }
         el.innerHTML = d.relics.map(r => `
-            <div class="relic-item" style="cursor:pointer;" onclick="loadAvailableRelics(${r.index})">
+            <div class="relic-item">
                 <div class="relic-info">
                     <strong>${r.name}</strong> <span style="color:#999;font-size:11px;">(${r.entry_id})</span>
                     <div style="font-size:11px;color:#666;">稀有度: ${r.rarity} | 槽位: ${r.index} ${r.isStocked?'':'| 已售出'}</div>
@@ -658,54 +666,50 @@ async function updateShopRelics() {
     } catch(e) { document.getElementById('shopRelicsPanel').innerHTML = '<div class="empty-state">未在商店中</div>'; }
 }
 
-async function loadAvailableRelics(slotIndex) {
-    const infoEl = document.getElementById('replaceSlotInfo');
-    const listEl = document.getElementById('replaceAvailableList');
-    infoEl.innerHTML = '<div class="empty-state">加载中...</div>';
-    listEl.innerHTML = '';
+async function updateSlotRelicQueue() {
     try {
-        const d = await (await fetch(`${API}/api/v1/shop/relic/available?slot=${slotIndex}`)).json();
-        if (d.status !== 'ok') { infoEl.innerHTML = `<div class="empty-state">⚠️ ${d.message}</div>`; return; }
-        infoEl.innerHTML = `
-            <div style="background:#fff8e1;border-left:4px solid #f59e0b;padding:10px;border-radius:4px;">
-                <strong>槽位 ${d.slot_index}:</strong> ${d.current_relic.name}
-                <span style="color:#999;font-size:11px;">(${d.current_relic.id})</span>
-                <span style="color:#d97706;margin-left:8px;">${d.current_relic.cost}G</span>
-                <div style="font-size:11px;color:#666;margin-top:4px;">稀有度: ${d.current_relic.rarity} — 只能替换为同稀有度遗物</div>
-            </div>`;
-        if (!d.available.length) {
-            listEl.innerHTML = '<div class="empty-state">该稀有度无可用遗物（grab bag已空）</div>';
-            return;
-        }
-        listEl.innerHTML = `<div style="font-weight:bold;margin:12px 0 8px;">可替换遗物 (${d.available.length}):</div>` +
-            d.available.map(r => `
-                <div class="relic-item" style="cursor:pointer;border-left-color:#10b981;" onclick="replaceRelic(${slotIndex},'${r.id}')">
+        const d = await (await fetch(`${API}/api/v1/shop/relic_slot/queue`)).json();
+        const el = document.getElementById('slotRelicQueue');
+        if (d.count === 0) { el.innerHTML = '<div class="empty-state">队列为空 — 添加遗物后进入商店将自动替换前两格</div>'; return; }
+        el.innerHTML = `<div style="font-weight:bold;margin-bottom:8px;">队列 (${d.count})</div>` +
+            d.queue.map(r => `
+                <div class="relic-item" style="border-left-color:#10b981;">
                     <div class="relic-info">
                         <strong>${r.name}</strong>
-                        <span style="color:#999;font-size:11px;">${r.id}</span>
+                        <span style="color:#999;font-size:11px;">${r.entry} | ${r.rarity}</span>
                     </div>
-                    <button class="btn btn-primary btn-sm" onclick="event.stopPropagation();replaceRelic(${slotIndex},'${r.id}')">替换</button>
-                </div>
-            `).join('');
-    } catch(e) { infoEl.innerHTML = '<div class="empty-state">连接失败</div>'; }
+                    <button class="btn btn-danger btn-sm" onclick="removeSlotRelic(${r.index})">✕</button>
+                </div>`).join('');
+    } catch(e) {}
 }
 
-async function replaceRelic(slotIndex, relicId) {
-    if (!confirm(`确定将槽位 ${slotIndex} 替换为 ${relicId}？`)) return;
+async function addSlotRelic() {
+    const name = document.getElementById('slotRelicInput').value.trim();
+    if (!name) { showMsg('slotRelicMessage','请输入遗物名称','error'); return; }
     try {
-        const d = await (await fetch(`${API}/api/v1/shop/relic/replace`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({slot: slotIndex, relic: relicId})
+        const d = await (await fetch(`${API}/api/v1/shop/relic_slot/add`,{
+            method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({Name:name})
         })).json();
         if (d.status === 'ok') {
-            showMsg('replaceMessage', `✓ ${d.message}`, 'success');
-            updateShopRelics();
-            loadAvailableRelics(slotIndex);
+            showMsg('slotRelicMessage', `✓ ${d.name} (${d.rarity}) 已加入队列`, 'success');
+            document.getElementById('slotRelicInput').value = '';
+            updateSlotRelicQueue();
         } else {
-            showMsg('replaceMessage', `✗ ${d.message}`, 'error');
+            showMsg('slotRelicMessage', `✗ ${d.message}`, 'error');
         }
-    } catch(e) { showMsg('replaceMessage', '连接失败', 'error'); }
+    } catch(e) { showMsg('slotRelicMessage','连接失败','error'); }
+}
+
+async function removeSlotRelic(index) {
+    try {
+        await fetch(`${API}/api/v1/shop/relic_slot/remove`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({Index:index})});
+        updateSlotRelicQueue();
+    } catch(e) {}
+}
+
+async function clearSlotRelicQueue() {
+    if (!confirm('确定清空遗物注入队列？')) return;
+    try { await fetch(`${API}/api/v1/shop/relic_slot/clear`,{method:'POST'}); updateSlotRelicQueue(); } catch(e) {}
 }
 
 async function updateShopRelicQueue() {

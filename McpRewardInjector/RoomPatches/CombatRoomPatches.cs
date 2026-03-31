@@ -10,8 +10,8 @@ namespace McpMod.McpRewardInjector.RoomPatches;
 /// </summary>
 public static class CombatRoomPatches
 {
-    private static readonly string[] EnterCandidates = ["Enter", "EnterInternal", "EnterInternalAsync", "OnEnter"];
-    private static readonly string[] ExitCandidates = ["Exit", "ExitInternal", "ExitInternalAsync", "OnExit"];
+    private static readonly string[] EnterCandidates = ["EnterInternal", "Enter", "EnterInternalAsync", "OnEnter"];
+    private static readonly string[] ExitCandidates = ["ExitInternal", "Exit", "ExitInternalAsync", "OnExit"];
 
     public static void Apply(Harmony harmony)
     {
@@ -41,14 +41,16 @@ public static class CombatRoomPatches
         }
     }
 
-    public static void Enter_Prefix()
+    public static void Enter_Prefix(object __instance)
     {
+        if (__instance is not CombatRoom) return;
         McpMod.Logger.Info("CombatRoom entered: enable combat reward mode");
         RewardPool.IsCombatRewardEnabled = true;
     }
 
-    public static void Exit_Prefix()
+    public static void Exit_Prefix(object __instance)
     {
+        if (__instance is not CombatRoom) return;
         McpMod.Logger.Info("CombatRoom exited: disable combat reward mode");
         RewardPool.IsCombatRewardEnabled = false;
     }
@@ -58,10 +60,10 @@ public static class CombatRoomPatches
         foreach (var name in candidates)
         {
             var method = AccessTools.Method(type, name);
-            if (method != null) return method;
+            if (method != null && method.DeclaringType == type) return method;
         }
 
-        return type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+        return type.GetMethods(BindingFlags.Public | BindingFlags.Instance)
             .FirstOrDefault(m => m.ReturnType == typeof(Task)
                                  && m.Name.Contains(contains, StringComparison.OrdinalIgnoreCase)
                                  && m.GetParameters().Length >= 1);

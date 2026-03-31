@@ -41,14 +41,16 @@ public static class MerchantRoomPatches
         }
     }
 
-    public static void Enter_Prefix()
+    public static void Enter_Prefix(object __instance)
     {
+        if (__instance is not MerchantRoom) return;
         McpMod.Logger.Info("MerchantRoom entered: enable shop reward mode");
         RewardPool.IsShopRewardEnabled = true;
     }
 
-    public static void Exit_Prefix()
+    public static void Exit_Prefix(object __instance)
     {
+        if (__instance is not MerchantRoom) return;
         McpMod.Logger.Info("MerchantRoom exited: disable shop reward mode");
         RewardPool.IsShopRewardEnabled = false;
     }
@@ -58,10 +60,10 @@ public static class MerchantRoomPatches
         foreach (var name in candidates)
         {
             var method = AccessTools.Method(type, name);
-            if (method != null) return method;
+            if (method != null && method.DeclaringType == type) return method;
         }
 
-        return type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+        return type.GetMethods(BindingFlags.Public | BindingFlags.Instance)
             .FirstOrDefault(m => m.ReturnType == typeof(Task)
                                  && m.Name.Contains(contains, StringComparison.OrdinalIgnoreCase)
                                  && m.GetParameters().Length >= 1);

@@ -827,8 +827,9 @@ async function updateAncient() {
                 <h3 style="color:#7c3aed;margin-bottom:12px;">幕 ${act.actIndex} — ${act.actId}</h3>
                 <div style="font-weight:bold;margin-bottom:8px;">🏛️ ${a.ancientType} (${a.ancientId})</div>`;
             (a.options||[]).forEach((opt,i) => {
+                const displayName = opt.name || opt.relic;
                 html += `<div class="ancient-option">
-                    <div class="opt-title">选项 ${i+1}: ${opt.relic}</div>
+                    <div class="opt-title">选项 ${i+1}: ${displayName} <span style="color:#999;font-size:12px;">(${opt.relic})</span></div>
                     ${opt.extra?`<div class="opt-detail">${JSON.stringify(opt.extra)}</div>`:''}
                 </div>`;
             });

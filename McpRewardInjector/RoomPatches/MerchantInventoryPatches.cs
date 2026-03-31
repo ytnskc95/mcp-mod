@@ -37,7 +37,7 @@ public static class MerchantInventoryPatches
         foreach (var name in CreateCandidates)
         {
             var method = AccessTools.Method(type, name);
-            if (method != null) return method;
+            if (method != null && method.DeclaringType == type) return method;
         }
 
         // Fallback: static method returning MerchantInventory with Player parameter

@@ -407,9 +407,14 @@ public static class AncientPredictor
     // ------------------------------------------------------------------
     private static object RelicOptionDto(string relicName, object? extra = null)
     {
+        // 查找遗物模型获取本地化名称
+        var relic = ModelDb.AllRelics
+            .FirstOrDefault(r => string.Equals(r.Id.Entry, relicName, StringComparison.OrdinalIgnoreCase));
+        var localizedName = relic?.Title?.GetFormattedText() ?? relicName;
+
         return extra == null
-            ? new { relic = relicName }
-            : new { relic = relicName, extra };
+            ? new { relic = relicName, name = localizedName }
+            : new { relic = relicName, name = localizedName, extra };
     }
 
     /// <summary>

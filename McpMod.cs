@@ -7,6 +7,7 @@ using Godot;
 using HarmonyLib;
 using McpMod.FuturePredictor;
 using McpMod.McpRewardInjector;
+using McpMod.McpRewardInjector.RoomPatches;
 using McpMod.McpPlayerManager;
 using McpMod.McpShopManager;
 using MegaCrit.Sts2.Core.Logging;
@@ -57,7 +58,14 @@ public static class McpMod
         }
 
         Harmony harmony = new(ModId);
+        
+        // Auto-patch annotation-based patches (CardFactory, RelicFactory, etc.)
         harmony.PatchAll();
+        
+        // Manual patches with version-safe method resolution
+        MerchantRoomPatches.Apply(harmony);
+        CombatRoomPatches.Apply(harmony);
+        MerchantInventoryPatches.Apply(harmony);
         
         // Initialize module routes
         PlayerUtils.Initialize();
